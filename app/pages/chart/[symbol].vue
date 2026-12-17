@@ -84,29 +84,38 @@
         </p>
       </section>
 
-      <aside
-        v-if="figures.length"
-        class="flex min-w-0 flex-[1_1_18.75rem] flex-col gap-0.5"
-      >
-        <TuiHeader
-          as="h2"
-          label="Key figures"
-          fill
+      <aside class="flex min-w-0 flex-[1_1_18.75rem] flex-col gap-5">
+        <section
+          v-if="figures.length"
+          class="flex flex-col gap-0.5"
+        >
+          <TuiHeader
+            as="h2"
+            label="Key figures"
+            fill
+          />
+          <dl class="flex flex-col">
+            <div
+              v-for="figure in figures"
+              :key="figure.label"
+              class="flex justify-between gap-4 border-b border-line-soft py-1.5"
+            >
+              <dt class="text-muted">
+                {{ figure.label }}
+              </dt>
+              <dd class="text-hi">
+                {{ figure.value }}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <!-- A ticker's own news; a Treasury yield or CPI has none, so its page gets the market's. -->
+        <NewsList
+          :label="instrument.fred ? 'Market news' : `News for ${symbol}`"
+          :symbol="instrument.fred ? undefined : symbol"
+          :limit="8"
         />
-        <dl class="flex flex-col">
-          <div
-            v-for="figure in figures"
-            :key="figure.label"
-            class="flex justify-between gap-4 border-b border-line-soft py-1.5"
-          >
-            <dt class="text-muted">
-              {{ figure.label }}
-            </dt>
-            <dd class="text-hi">
-              {{ figure.value }}
-            </dd>
-          </div>
-        </dl>
       </aside>
     </div>
   </UContainer>

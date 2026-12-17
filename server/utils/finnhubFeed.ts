@@ -39,8 +39,9 @@ export class CallBudget {
   }
 }
 
-/** The instance's one budget: a feed is made per request, the limit is the key's. */
-const sharedBudget = new CallBudget()
+/** The instance's one budget: a feed is made per request, the limit is the key's. The news
+ *  (finnhubNews.ts) spends from it too. */
+export const finnhubBudget = new CallBudget()
 
 interface FinnhubQuote {
   c?: number | null
@@ -76,7 +77,7 @@ export function fromFinnhub(symbol: string, body: FinnhubQuote | null | undefine
   }
 }
 
-export function finnhubFeed(apiKey: string, fetcher: typeof fetch = fetch, budget: CallBudget = sharedBudget): QuoteFeed {
+export function finnhubFeed(apiKey: string, fetcher: typeof fetch = fetch, budget: CallBudget = finnhubBudget): QuoteFeed {
   async function one(symbol: string): Promise<Quote | null> {
     try {
       // The key goes in a header, not the address: addresses end up in logs.

@@ -7,21 +7,24 @@ Cloudflare Workers, built on the suite's shared layer,
 Two pages so far:
 
 - **The board** (`/`): tiles for the indices and metals (as the funds that track them), rates
-  and inflation, and the reader's own watchlist. The watchlist is kept in the browser's localStorage, so each reader has their own
-  and there are no accounts.
-- **A chart** (`/chart/NVDA`): the symbol's figure and move, and TradingView's free Advanced
-  Chart widget, which can go full screen.
+  and inflation, the reader's own watchlist, and the market's headlines. The watchlist is kept in
+  the browser's localStorage, so each reader has their own and there are no accounts.
+- **A chart** (`/chart/NVDA`): the symbol's figure and move, TradingView's free Advanced Chart
+  widget, which can go full screen, and the symbol's own headlines from the last week.
 
-## Quotes
+## Quotes and news
 
 | Figures | From | Key |
 | --- | --- | --- |
 | Stocks and funds (the watchlist, the index and metal funds) | [Finnhub](https://finnhub.io) `/quote`, held 30 seconds | `NUXT_FINNHUB_API_KEY` |
+| Headlines: the market's, held 5 minutes; one ticker's, held 15 | Finnhub `/news` and `/company-news` | `NUXT_FINNHUB_API_KEY` |
 | Treasury yields, the 10Y less 2Y spread, CPI, fed funds | [FRED](https://fred.stlouisfed.org), held an hour | `NUXT_FRED_API_KEY` |
 
 **With no Finnhub key the figures are made up** (`server/utils/sampleProvider.ts`) and the page
 says "sample data, not the market". With a Finnhub key and no FRED key, the rates tiles say "no
-quote". The TradingView chart is always real, from TradingView's own feed.
+quote". There is no sample news: without a Finnhub key the list says no news feed is set up. A
+headline links out to its publisher; no article text is kept. The TradingView chart is always
+real, from TradingView's own feed.
 
 Where the keys go (never in a committed file):
 

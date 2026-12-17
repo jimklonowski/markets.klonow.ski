@@ -7,6 +7,18 @@ export default defineNuxtConfig({
 
   devtools: { enabled: true },
 
+  app: {
+    head: {
+      // The candles, three ways: the .ico for whatever asks for /favicon.ico, the SVG for browsers
+      // that take one, the PNG for a phone's home screen.
+      link: [
+        { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }
+      ]
+    }
+  },
+
   // Tailwind, Nuxt UI, then the layer's theme (see the file).
   css: ['~/assets/css/main.css'],
 

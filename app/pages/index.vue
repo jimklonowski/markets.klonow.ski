@@ -4,125 +4,136 @@
       Markets board
     </h1>
 
-    <!-- Only when there is nothing to show at all; a later failed refresh leaves the tiles as
+    <!-- The tiles, and beside them the news: a column of its own where there is room for one
+         (about 54rem and up), under the tiles where there is not. -->
+    <div class="flex flex-wrap items-start gap-x-7 gap-y-6">
+      <div class="flex min-w-0 flex-[999_1_35rem] flex-col gap-6">
+        <!-- Only when there is nothing to show at all; a later failed refresh leaves the tiles as
          they are and is said in the status line. -->
-    <TuiDataState
-      v-if="failed && !hasQuotes"
-      :error="failed"
-      @retry="retry"
-    />
+        <TuiDataState
+          v-if="failed && !hasQuotes"
+          :error="failed"
+          @retry="retry"
+        />
 
-    <template v-else>
-      <section
-        v-for="group in before"
-        :key="group.id"
-        class="flex flex-col gap-2.5"
-      >
-        <TuiHeader
-          as="h2"
-          :label="group.label"
-          fill
-        >
-          {{ group.note }}
-        </TuiHeader>
-        <ul :class="GRID">
-          <li
-            v-for="instrument in group.instruments"
-            :key="instrument.symbol"
-            class="flex min-w-0 flex-col"
+        <template v-else>
+          <section
+            v-for="group in before"
+            :key="group.id"
+            class="flex flex-col gap-2.5"
           >
-            <QuoteTile
-              :instrument="instrument"
-              :quote="book[instrument.symbol]"
-              class="flex-1"
-            />
-          </li>
-        </ul>
-      </section>
-
-      <section class="flex flex-col gap-2.5">
-        <TuiHeader
-          as="h2"
-          label="Watchlist"
-          fill
-        >
-          <button
-            v-if="loaded && watchlist.length"
-            type="button"
-            class="tap cursor-pointer text-muted transition-colors hover:text-accent"
-            :aria-pressed="editing"
-            @click="editing = !editing"
-          >
-            {{ editing ? 'done' : 'edit' }}
-          </button>
-        </TuiHeader>
-        <!-- The list is the reader's own and lives in their browser, so the server renders this
-             line in its place. -->
-        <p
-          v-if="!loaded"
-          class="text-small text-muted"
-          role="status"
-        >
-          loading your watchlist…
-        </p>
-        <ul
-          v-else
-          :class="GRID"
-        >
-          <li
-            v-for="symbol in watchlist"
-            :key="symbol"
-            class="relative flex min-w-0 flex-col"
-          >
-            <QuoteTile
-              :instrument="instrumentFor(symbol)"
-              :quote="book[symbol]"
-              :pending="waiting(symbol)"
-              class="flex-1"
-            />
-            <button
-              v-if="editing"
-              type="button"
-              class="tui-btn absolute top-1.5 right-1.5 px-2 py-1"
-              :aria-label="`Remove ${symbol} from the watchlist`"
-              @click="remove(symbol)"
+            <TuiHeader
+              as="h2"
+              :label="group.label"
+              fill
             >
-              ✕
-            </button>
-          </li>
-          <li class="flex min-w-0 flex-col">
-            <WatchlistAdd class="flex-1" />
-          </li>
-        </ul>
-      </section>
+              {{ group.note }}
+            </TuiHeader>
+            <ul :class="GRID">
+              <li
+                v-for="instrument in group.instruments"
+                :key="instrument.symbol"
+                class="flex min-w-0 flex-col"
+              >
+                <QuoteTile
+                  :instrument="instrument"
+                  :quote="book[instrument.symbol]"
+                  class="flex-1"
+                />
+              </li>
+            </ul>
+          </section>
 
-      <section
-        v-for="group in after"
-        :key="group.id"
-        class="flex flex-col gap-2.5"
-      >
-        <TuiHeader
-          as="h2"
-          :label="group.label"
-          fill
-        >
-          {{ group.note }}
-        </TuiHeader>
-        <ul :class="GRID">
-          <li
-            v-for="instrument in group.instruments"
-            :key="instrument.symbol"
-            class="flex min-w-0 flex-col"
+          <section class="flex flex-col gap-2.5">
+            <TuiHeader
+              as="h2"
+              label="Watchlist"
+              fill
+            >
+              <button
+                v-if="loaded && watchlist.length"
+                type="button"
+                class="tap cursor-pointer text-muted transition-colors hover:text-accent"
+                :aria-pressed="editing"
+                @click="editing = !editing"
+              >
+                {{ editing ? 'done' : 'edit' }}
+              </button>
+            </TuiHeader>
+            <!-- The list is the reader's own and lives in their browser, so the server renders this
+             line in its place. -->
+            <p
+              v-if="!loaded"
+              class="text-small text-muted"
+              role="status"
+            >
+              loading your watchlist…
+            </p>
+            <ul
+              v-else
+              :class="GRID"
+            >
+              <li
+                v-for="symbol in watchlist"
+                :key="symbol"
+                class="relative flex min-w-0 flex-col"
+              >
+                <QuoteTile
+                  :instrument="instrumentFor(symbol)"
+                  :quote="book[symbol]"
+                  :pending="waiting(symbol)"
+                  class="flex-1"
+                />
+                <button
+                  v-if="editing"
+                  type="button"
+                  class="tui-btn absolute top-1.5 right-1.5 px-2 py-1"
+                  :aria-label="`Remove ${symbol} from the watchlist`"
+                  @click="remove(symbol)"
+                >
+                  ✕
+                </button>
+              </li>
+              <li class="flex min-w-0 flex-col">
+                <WatchlistAdd class="flex-1" />
+              </li>
+            </ul>
+          </section>
+
+          <section
+            v-for="group in after"
+            :key="group.id"
+            class="flex flex-col gap-2.5"
           >
-            <QuoteTile
-              :instrument="instrument"
-              :quote="book[instrument.symbol]"
-              class="flex-1"
-            />
-          </li>
-        </ul>
-      </section>
-    </template>
+            <TuiHeader
+              as="h2"
+              :label="group.label"
+              fill
+            >
+              {{ group.note }}
+            </TuiHeader>
+            <ul :class="GRID">
+              <li
+                v-for="instrument in group.instruments"
+                :key="instrument.symbol"
+                class="flex min-w-0 flex-col"
+              >
+                <QuoteTile
+                  :instrument="instrument"
+                  :quote="book[instrument.symbol]"
+                  class="flex-1"
+                />
+              </li>
+            </ul>
+          </section>
+        </template>
+      </div>
+
+      <NewsList
+        label="News"
+        class="flex-[1_1_18.75rem]"
+      />
+    </div>
   </UContainer>
 </template>
 

@@ -1,0 +1,7 @@
+<!-- markets.klonow.ski: three candles climbing (up, down, up), in the app's amber on its near-black. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <rect width="24" height="24" fill="#0b0907"/>
+  <path d="M6 9.5V20.5M12 6.5V17M18 3V14.5" fill="none" stroke="#ffb000" stroke-width="1.2" stroke-linecap="square"/>
+  <path d="M3.75 12H8.25V18.5H3.75ZM15.75 5H20.25V12H15.75Z" fill="#ffb000"/>
+  <path d="M10.35 9.1H13.65V14.4H10.35Z" fill="#0b0907" stroke="#ffb000" stroke-width="1.2" stroke-linejoin="miter"/>
+</svg>
