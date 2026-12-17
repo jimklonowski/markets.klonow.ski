@@ -1,0 +1,95 @@
+# Not a workspace: this file is where pnpm keeps its settings.
+
+# Install scripts are denied unless listed true.
+allowBuilds:
+  '@tailwindcss/oxide': false
+  esbuild: false
+  unrs-resolver: false
+  vue-demi: false
+  # wrangler's local runtime; its install script fetches the platform binary.
+  workerd: true
+
+minimumReleaseAgeExclude:
+  - '@nuxt/ui'
+  - '@rolldown/binding-android-arm-eabi@1.5.1'
+  - '@rolldown/binding-android-arm64@1.5.1'
+  - '@rolldown/binding-darwin-arm64@1.5.1'
+  - '@rolldown/binding-darwin-x64@1.5.1'
+  - '@rolldown/binding-freebsd-x64@1.5.1'
+  - '@rolldown/binding-linux-arm-gnueabihf@1.5.1'
+  - '@rolldown/binding-linux-arm64-gnu@1.5.1'
+  - '@rolldown/binding-linux-arm64-musl@1.5.1'
+  - '@rolldown/binding-linux-ppc64-gnu@1.5.1'
+  - '@rolldown/binding-linux-s390x-gnu@1.5.1'
+  - '@rolldown/binding-linux-x64-gnu@1.5.1'
+  - '@rolldown/binding-linux-x64-musl@1.5.1'
+  - '@rolldown/binding-openharmony-arm64@1.5.1'
+  - '@rolldown/binding-wasm32-wasi@1.5.1'
+  - '@rolldown/binding-win32-arm64-msvc@1.5.1'
+  - '@rolldown/binding-win32-x64-msvc@1.5.1'
+  - brace-expansion@5.1.5
+  - electron-to-chromium@1.5.508
+  - is-core-module@2.19.0
+  - rolldown@1.5.1
+  - vue-component-type-helpers@3.4.2
+  - vue-router@5.7.2
+  - yargs-parser@22.0.1
+
+# The suite's shared overrides (they began in jim.klonow.ski, which has the strictest dependency
+# policy of the suite). pnpm applies overrides from the project being installed only, so they are
+# not inherited from the base layer: this is the markets app's copy, kept in step
+# with base.klonow.ski's pnpm-workspace.yaml.
+overrides:
+  # Nuxt UI lists its editor's 17 @tiptap/* packages as hard dependencies. No page here renders
+  # an editor, so they are dropped ('-' removes a dependency; pnpm has no wildcard for it). If a
+  # Nuxt UI update adds another one, 'tiptap' shows up in pnpm-lock.yaml again: add it here.
+  '@nuxt/ui>@tiptap/pm': '-'
+  '@nuxt/ui>@tiptap/core': '-'
+  '@nuxt/ui>@tiptap/vue-3': '-'
+  '@nuxt/ui>@tiptap/markdown': '-'
+  '@nuxt/ui>@tiptap/suggestion': '-'
+  '@nuxt/ui>@tiptap/starter-kit': '-'
+  '@nuxt/ui>@tiptap/extension-code': '-'
+  '@nuxt/ui>@tiptap/extension-image': '-'
+  '@nuxt/ui>@tiptap/extension-mention': '-'
+  '@nuxt/ui>@tiptap/extension-node-range': '-'
+  '@nuxt/ui>@tiptap/extension-bubble-menu': '-'
+  '@nuxt/ui>@tiptap/extension-drag-handle': '-'
+  '@nuxt/ui>@tiptap/extension-placeholder': '-'
+  '@nuxt/ui>@tiptap/extension-collaboration': '-'
+  '@nuxt/ui>@tiptap/extension-floating-menu': '-'
+  '@nuxt/ui>@tiptap/extension-horizontal-rule': '-'
+  '@nuxt/ui>@tiptap/extension-drag-handle-vue-3': '-'
+
+  # Unused optional Nuxt UI peer dependency.
+  '@nuxt/ui>@nuxt/content': '-'
+
+  # Security. Each line covers only the vulnerable range, so it stops applying by itself once
+  # the dependent asks for a fixed version; delete it when 'pnpm audit' stays clean without it.
+  #   ws        - miniflare (wrangler) pins 8.21.0 exactly
+  #   minimatch - typescript-eslint and readdir-glob ask for ^10, which has no fixed release
+  #   tar       - @mapbox/node-pre-gyp (nitro's file tracer) asks for ^7, which has no fixed release
+  'ws@>=8.0.0 <8.23.0': 8.23.1
+  'minimatch@>=7.0.0 <11.0.8': 11.0.10
+  '@mapbox/node-pre-gyp>tar': 8.0.2
+
+  # One copy of each. Mixed Vue patch releases once broke production SSR in the health app
+  # (every page with a link crashed on hard reload).
+  tslib: 2.8.1
+  vue: &vue 3.5.47
+  '@vue/shared': *vue
+  '@vue/reactivity': *vue
+  '@vue/runtime-core': *vue
+  '@vue/runtime-dom': *vue
+  '@vue/server-renderer': *vue
+  '@vue/compiler-core': *vue
+  '@vue/compiler-dom': *vue
+  '@vue/compiler-sfc': *vue
+  '@vue/compiler-ssr': *vue
+
+  # @unhead/vue pins unhead exactly, but nuxt asks for a caret range and pnpm keeps whatever is
+  # locked. Check `pnpm view nuxt@<ver> dependencies.unhead` before moving Nuxt: this must stay
+  # inside that range.
+  unhead: &unhead 3.5.5
+  '@unhead/vue': *unhead
+  '@klonowski/base': link:../base.klonow.ski

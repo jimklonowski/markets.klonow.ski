@@ -1,0 +1,29 @@
+/* Every suite app's stylesheet starts with these three lines, in this order: the theme's tokens
+   are Tailwind `@theme` declarations, and those only make utilities in the stylesheet that
+   imports Tailwind. Anything of the markets app's own goes below them. */
+@import "tailwindcss";
+@import "@nuxt/ui";
+@import "@klonowski/base/theme.css";
+
+/* A figure that rose and one that fell (`text-up`, `text-down`). The theme has no such pair:
+   its accent is amber here, and `warn`, `danger` and `ember` are flags, not directions. They
+   are always shown with an arrow and a sign as well, never told by color alone. On the dark page
+   they are the suite's phosphor green and its danger red; on paper, darker inks of the same two
+   hues, since there they are text on a light page (both clear 4.5:1 on a raised tile). */
+@theme {
+  --color-up: #2ce8a4;
+  --color-down: #e86a5e;
+}
+
+[data-mode="paper"] {
+  --color-up: #0e6b4b;
+  --color-down: #b0382f;
+}
+
+/* A printed page is the paper one, whatever is on screen (the layer's print palette). */
+@media print {
+  html[data-mode] {
+    --color-up: #0e6b4b;
+    --color-down: #b0382f;
+  }
+}
