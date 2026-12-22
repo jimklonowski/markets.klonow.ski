@@ -81,7 +81,7 @@ await callOnce('quote-source', async () => {
 })
 
 // Half a minute is as fine as "closes in 2h 14m" needs.
-const now = useNow({ interval: 30_000 })
+const now = useNow({ scheduler: tick => useIntervalFn(tick, 30_000) })
 const session = computed(() => nyseSession(now.value))
 
 // How fresh the page's prices are: the time of the newest trade among them. It is what the feed
