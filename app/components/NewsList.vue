@@ -91,7 +91,7 @@ const message = computed(() => {
 })
 
 // "13:42" becomes "Dec 17" when the day turns over.
-const now = useNow({ interval: 60_000 })
+const now = useNow({ scheduler: tick => useIntervalFn(tick, 60_000) })
 
 const visibility = useDocumentVisibility()
 useIntervalFn(() => {

@@ -92,4 +92,3 @@ overrides:
   # inside that range.
   unhead: &unhead 3.5.5
   '@unhead/vue': *unhead
-  '@klonowski/base': link:../base.klonow.ski
