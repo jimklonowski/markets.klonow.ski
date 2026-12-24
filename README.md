@@ -21,6 +21,8 @@ Two pages so far:
 | A company's or fund's facts on its chart page (name, market value, the year's range, price returns, the next earnings date), held 6 hours | Finnhub `/stock/profile2`, `/stock/metric` and `/calendar/earnings`: three requests a symbol | `NUXT_FINNHUB_API_KEY` |
 | What the watchlist's tickers are called, held a week (and in the reader's browser for a month) | Finnhub `/stock/profile2`, one request a ticker, a few at a time | `NUXT_FINNHUB_API_KEY` |
 | Treasury yields, the 10Y less 2Y spread, the real yield and breakeven, CPI, fed funds, unemployment, GDP growth; oil, natural gas, gasoline and the dollar index | [FRED](https://fred.stlouisfed.org), held an hour | `NUXT_FRED_API_KEY` |
+| Who reports earnings over the next five trading days, held 6 hours | Finnhub `/calendar/earnings`, one request a day listed | `NUXT_FINNHUB_API_KEY` |
+| The economic calendar: the big releases and the Fed's decisions | Kept in `shared/utils/calendar.ts`, from the budget office's and the Fed's published schedules. **Add a year each autumn**: it has 2027 | none |
 | The Treasury yield curve: eleven terms, on the latest day and a month and a year before | FRED, eleven requests, held an hour | `NUXT_FRED_API_KEY` |
 
 **With no Finnhub key the figures are made up** (`server/utils/sampleProvider.ts`) and the page

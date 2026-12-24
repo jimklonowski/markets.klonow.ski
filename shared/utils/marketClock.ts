@@ -129,6 +129,22 @@ export function nyseTrading(now: Date | number): boolean {
   return closeOf(today) !== null && minute >= EXTENDED_OPEN && minute < EXTENDED_CLOSE
 }
 
+/** The calendar day it is in New York: `2026-12-24`. */
+export function newYorkDate(now: Date | number): string {
+  return key(newYork(now).today)
+}
+
+/** The next `count` days with a session, today's first when it has one (over or not):
+ *  `2026-12-24`, `2026-12-28`, … */
+export function sessionDays(now: Date | number, count: number): string[] {
+  const days: string[] = []
+  // Four closed days in a row is the most there is; the limit only keeps the loop honest.
+  for (let d = newYork(now).today, i = 0; days.length < count && i < count * 5; d = plus(d, 1), i++) {
+    if (closeOf(d) !== null) days.push(key(d))
+  }
+  return days
+}
+
 export function nyseSession(now: Date | number): Session {
   const { today, minute } = newYork(now)
   const close = closeOf(today)

@@ -13,6 +13,7 @@
 // industry are someone else's text, so each is cut to one short line before it is passed on.
 import { RETURN_SPANS } from '#shared/utils/company'
 import type { CompanyFacts, EarningsHour, NextEarnings, PriceReturn, ReturnSpan } from '#shared/utils/company'
+import { newYorkDate } from '#shared/utils/marketClock'
 import { finnhubBudget } from './finnhubFeed'
 import type { CallBudget } from './finnhubFeed'
 
@@ -105,6 +106,13 @@ export function fromFinnhubMetric(body: unknown): Omit<CompanyFacts, 'symbol' | 
 
 const HOURS: Record<string, EarningsHour> = { bmo: 'before', amc: 'after', dmh: 'during' }
 
+/** The feed's code for when in the day a report comes; undefined for one it does not say. */
+export const earningsHour = (code: unknown): EarningsHour | undefined => (typeof code === 'string' && Object.hasOwn(HOURS, code) ? HOURS[code] : undefined)
+
+/** The hour of a report further off than this is not passed on: until a company confirms, the
+ *  feed fills in "after the close", for ones that always report before the open as well. */
+const HOUR_KNOWN_DAYS = 14
+
 /** The symbol's next report on or after `today` (`2026-12-24`), from the calendar's list. */
 export function fromFinnhubEarnings(body: unknown, symbol: string, today: string): NextEarnings | undefined {
   const list = fields(body)?.earningsCalendar
@@ -119,15 +127,13 @@ export function fromFinnhubEarnings(body: unknown, symbol: string, today: string
   if (!next) return undefined
   return {
     date: next.date,
-    ...some('hour', typeof next.row.hour === 'string' ? HOURS[next.row.hour] : undefined),
+    ...some('hour', Date.parse(next.date) - Date.parse(today) <= HOUR_KNOWN_DAYS * DAY_MS ? earningsHour(next.row.hour) : undefined),
     ...some('epsEstimate', number(next.row.epsEstimate))
   }
 }
 
 /** `2026-12-17`, the form Finnhub takes a date in. */
 const isoDate = (at: number) => new Date(at).toISOString().slice(0, 10)
-
-const NEW_YORK_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' })
 
 export interface CompanyAnswer {
   facts: CompanyFacts
@@ -189,7 +195,7 @@ export function finnhubCompany(apiKey: string, fetcher: typeof fetch = fetch, bu
       const answered = [metric, profile, earnings].filter(part => part !== undefined)
       if (!answered.length) return null
 
-      const next = fromFinnhubEarnings(earnings, symbol, NEW_YORK_DAY.format(now))
+      const next = fromFinnhubEarnings(earnings, symbol, newYorkDate(now))
       return {
         facts: {
           symbol,

@@ -91,7 +91,9 @@ describe('fromFinnhubMetric', () => {
 
 describe('fromFinnhubEarnings', () => {
   it('takes the next report on or after today', () => {
-    expect(fromFinnhubEarnings(EARNINGS, 'NVDA', '2026-12-24')).toEqual({ date: '2027-02-24', hour: 'after', epsEstimate: 0.89 })
+    expect(fromFinnhubEarnings(EARNINGS, 'NVDA', '2027-02-10')).toEqual({ date: '2027-02-24', hour: 'after', epsEstimate: 0.89 })
+    // Further off than a fortnight the hour is the feed's guess, and is not passed on.
+    expect(fromFinnhubEarnings(EARNINGS, 'NVDA', '2027-02-09')).toEqual({ date: '2027-02-24', epsEstimate: 0.89 })
     expect(fromFinnhubEarnings(EARNINGS, 'NVDA', '2027-02-24')?.date).toBe('2027-02-24')
     expect(fromFinnhubEarnings(EARNINGS, 'NVDA', '2027-02-25')?.date).toBe('2027-05-26')
     expect(fromFinnhubEarnings(EARNINGS, 'NVDA', '2027-06-01')).toBeUndefined()
@@ -150,7 +152,7 @@ describe('finnhubCompany', () => {
       pe: 54.21,
       low52: 86.62,
       high52: 153.13,
-      earnings: { date: '2027-02-24', hour: 'after', epsEstimate: 0.89 }
+      earnings: { date: '2027-02-24', epsEstimate: 0.89 }
     })
     expect(answer?.facts.returns).toHaveLength(5)
   })

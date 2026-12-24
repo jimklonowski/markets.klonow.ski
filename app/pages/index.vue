@@ -127,16 +127,21 @@
             </ul>
           </section>
 
-          <!-- Under the rates it is drawn from. Last in the column: it arrives after the page
-               (fetched in the browser), and nothing below it has to move. -->
+          <!-- Under the rates it is drawn from. It and the earnings arrive after the page
+               (fetched in the browser), so they are last: no tile has to move for them. -->
           <YieldCurve />
+          <!-- Asks about the reader's own tickers, so it waits for them. -->
+          <EarningsWeek
+            v-if="loaded"
+            :symbols="watchlist"
+          />
         </template>
       </div>
 
-      <NewsList
-        label="News"
-        class="flex-[1_1_18.75rem]"
-      />
+      <div class="flex min-w-0 flex-[1_1_18.75rem] flex-col gap-6">
+        <EconomicCalendar />
+        <NewsList label="News" />
+      </div>
     </div>
   </UContainer>
 </template>
