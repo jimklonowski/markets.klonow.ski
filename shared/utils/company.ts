@@ -1,6 +1,7 @@
 // What the chart page says about a company or a fund beside its quote: who it is, how big, how
 // its price has done, and when it next reports. Slow facts, from the stock feed's fundamentals;
 // any of them may be missing (a fund has no earnings, a young listing no 52 weeks).
+import { normalizeSymbol } from './instruments'
 
 /** When in the day a company reports, against the regular session. */
 export type EarningsHour = 'before' | 'after' | 'during'
@@ -49,6 +50,29 @@ export interface CompanyResponse {
   /** False when there is no feed to ask (no key set): there are no made-up fundamentals. */
   available: boolean
   fetchedAt: number
+}
+
+export interface NamesResponse {
+  /** `{ "NVDA": "Nvidia Corp" }`; a ticker with no known name has an empty one. */
+  names: Record<string, string>
+  /** False when some of the tickers asked about are not in `names`: ask again for those. */
+  complete: boolean
+  /** False when there is no feed to ask (no key set). */
+  available: boolean
+}
+
+const MAX_NAME = 80
+
+/** Names as they may be kept and shown, whatever they were read from (the feed's answer, the
+ *  browser's storage): a ticker to one short line of text each, and nothing else. */
+export function normalizeNames(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const names: Record<string, string> = {}
+  for (const [symbol, name] of Object.entries(value)) {
+    if (normalizeSymbol(symbol) !== symbol || typeof name !== 'string') continue
+    names[symbol] = name.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME)
+  }
+  return names
 }
 
 /** Whether there is anything to list: a symbol the feed knows nothing about has only its name. */

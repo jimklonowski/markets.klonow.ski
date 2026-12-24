@@ -124,6 +124,20 @@ describe('cachedQuotes', () => {
     expect(source.quotes).toHaveBeenCalledTimes(2)
   })
 
+  it('holds a quote for as long as the feed says at that hour', async () => {
+    // A feed whose figures stand still at night: a second is its usual time, a minute its quiet one.
+    const quiet = { value: false }
+    const source = { ...feed('hours', ['A']), ttlAt: () => (quiet.value ? 60_000 : 1000) }
+    await cachedQuotes(source, ['A'], NOW)
+    quiet.value = true
+    await cachedQuotes(source, ['A'], NOW + 30_000)
+    expect(source.quotes).toHaveBeenCalledTimes(1)
+    // The same quote is past its time the moment the hours are busy again.
+    quiet.value = false
+    await cachedQuotes(source, ['A'], NOW + 30_000)
+    expect(source.quotes).toHaveBeenCalledTimes(2)
+  })
+
   it('leaves out what the feed has nothing on', async () => {
     const source = feed('missing', ['A'])
     expect((await cachedQuotes(source, ['A', 'NOPE'], NOW)).map(q => q.symbol)).toEqual(['A'])

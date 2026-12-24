@@ -25,16 +25,27 @@ describe('the board', () => {
     expect(instrumentFor('NVDA')).toEqual({ symbol: 'NVDA', name: '', kind: 'price' })
   })
 
-  it('reads rates from the Federal Reserve and everything else as a ticker', () => {
+  it('reads rates and energy from FRED and everything else as a ticker', () => {
     const rates = BOARD_GROUPS.find(g => g.id === 'rates')!
+    const fromFred = [rates, BOARD_GROUPS.find(g => g.id === 'energy')!]
     for (const group of BOARD_GROUPS) {
       for (const instrument of group.instruments) {
-        expect(Boolean(instrument.fred), instrument.symbol).toBe(group === rates)
-        // A fund is a price: its figure is dollars, with a percentage move.
+        expect(Boolean(instrument.fred), instrument.symbol).toBe(fromFred.includes(group))
+        // A fund or a barrel is a price: its figure is dollars, with a percentage move.
         if (group !== rates) expect(instrument.kind).toBe('price')
+        // A FRED figure's chart is FRED's own series, or one named for it.
+        if (instrument.fred) expect(instrument.tv, instrument.symbol).toBeTruthy()
       }
     }
     expect(instrumentFor('CPI').fred).toEqual({ series: 'CPIAUCSL', units: 'pc1' })
+  })
+
+  it('reads none of the series FRED carries for owners who license them', () => {
+    const licensed = /^(SP500|DJIA|DJCA|DJTA|DJUA|NASDAQ|NIKKEI|VIX|VXN|GVZ|OVX|BAML|WILL)/
+    for (const symbol of BOARD_SYMBOLS) {
+      const series = instrumentFor(symbol).fred?.series
+      if (series) expect(series, symbol).not.toMatch(licensed)
+    }
   })
 })
 

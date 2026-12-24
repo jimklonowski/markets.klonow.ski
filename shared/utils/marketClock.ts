@@ -9,6 +9,9 @@
 const OPEN = 9 * 60 + 30
 const CLOSE = 16 * 60
 const EARLY_CLOSE = 13 * 60
+/** The hours before and after the bell, when the exchanges' books still take trades. */
+const EXTENDED_OPEN = 4 * 60
+const EXTENDED_CLOSE = 20 * 60
 const DAY = 24 * 60
 
 const NEW_YORK = new Intl.DateTimeFormat('en-US', {
@@ -109,10 +112,25 @@ function closeOf(d: Date): number | null {
   return CLOSE
 }
 
-export function nyseSession(now: Date | number): Session {
+/** New York's calendar day and the minutes since its midnight. */
+function newYork(now: Date | number): { today: Date, minute: number } {
   const parts = Object.fromEntries(NEW_YORK.formatToParts(now).map(p => [p.type, p.value]))
-  const today = day(Number(parts.year), Number(parts.month), Number(parts.day))
-  const minute = Number(parts.hour) * 60 + Number(parts.minute)
+  return {
+    today: day(Number(parts.year), Number(parts.month), Number(parts.day)),
+    minute: Number(parts.hour) * 60 + Number(parts.minute)
+  }
+}
+
+/** Whether anything is trading in New York, the hours before and after the bell included: 04:00
+ *  to 20:00 on a day with a session. Outside them (overnight, a weekend, a holiday) a stock's
+ *  quote stands still, and asking for it again tells nothing new. */
+export function nyseTrading(now: Date | number): boolean {
+  const { today, minute } = newYork(now)
+  return closeOf(today) !== null && minute >= EXTENDED_OPEN && minute < EXTENDED_CLOSE
+}
+
+export function nyseSession(now: Date | number): Session {
+  const { today, minute } = newYork(now)
   const close = closeOf(today)
 
   if (close !== null && minute >= OPEN && minute < close) {

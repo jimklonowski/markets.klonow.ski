@@ -17,6 +17,9 @@ export interface QuoteFeed {
   id: string
   /** How long one quote may be served again before the feed is asked for a new one. */
   ttlMs: number
+  /** The same, for a feed whose figures move at some hours and stand still at others: when it
+   *  is there, it is asked at each request and `ttlMs` is only its usual answer. */
+  ttlAt?(now: number): number
   /** Quotes for the symbols it has. One it has nothing on, or could not fetch this time, is left
    *  out: never an error for the whole request. */
   quotes(symbols: readonly string[], now: number): Promise<Quote[]>

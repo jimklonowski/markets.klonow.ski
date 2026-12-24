@@ -19,6 +19,8 @@ export default defineEventHandler(async (event): Promise<CompanyResponse> => {
   const feed = finnhubCompany(finnhubApiKey)
   const facts = await cachedCompany(symbol, now, () => feed.facts(symbol, now))
   if (!facts) throw createError({ statusCode: 502, statusMessage: 'The company feed did not answer' })
+  // The watchlist's tiles want the name too: it is known now, and need not be asked for again.
+  if (facts.name) rememberName(symbol, facts.name, now)
 
   // The same for every reader, and slow to change: a browser may hold it for a quarter of an hour.
   setHeader(event, 'cache-control', 'public, max-age=900')

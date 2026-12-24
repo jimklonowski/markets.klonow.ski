@@ -23,6 +23,7 @@
   "dependencies": {
     "@klonowski/base": "github:jimklonowski/base.klonow.ski#2026.12.24",
     "@nuxt/ui": "^4.13.2",
+    "@tanstack/charts": "1.6.1",
     "nuxt": "4.7.1",
     "tailwindcss": "^4.3.5",
     "vue": "3.5.47"

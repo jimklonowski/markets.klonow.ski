@@ -16,10 +16,12 @@ Two pages so far:
 
 | Figures | From | Key |
 | --- | --- | --- |
-| Stocks and funds (the watchlist, the index and metal funds) | [Finnhub](https://finnhub.io) `/quote`, held 30 seconds | `NUXT_FINNHUB_API_KEY` |
+| Stocks and funds (the watchlist, the index and metal funds) | [Finnhub](https://finnhub.io) `/quote`, held 30 seconds while New York trades (04:00 to 20:00 on a session day) and 5 minutes when nothing does | `NUXT_FINNHUB_API_KEY` |
 | Headlines: the market's, held 5 minutes; one ticker's, held 15 | Finnhub `/news` and `/company-news` | `NUXT_FINNHUB_API_KEY` |
 | A company's or fund's facts on its chart page (name, market value, the year's range, price returns, the next earnings date), held 6 hours | Finnhub `/stock/profile2`, `/stock/metric` and `/calendar/earnings`: three requests a symbol | `NUXT_FINNHUB_API_KEY` |
-| Treasury yields, the 10Y less 2Y spread, CPI, fed funds | [FRED](https://fred.stlouisfed.org), held an hour | `NUXT_FRED_API_KEY` |
+| What the watchlist's tickers are called, held a week (and in the reader's browser for a month) | Finnhub `/stock/profile2`, one request a ticker, a few at a time | `NUXT_FINNHUB_API_KEY` |
+| Treasury yields, the 10Y less 2Y spread, the real yield and breakeven, CPI, fed funds, unemployment, GDP growth; oil, natural gas, gasoline and the dollar index | [FRED](https://fred.stlouisfed.org), held an hour | `NUXT_FRED_API_KEY` |
+| The Treasury yield curve: eleven terms, on the latest day and a month and a year before | FRED, eleven requests, held an hour | `NUXT_FRED_API_KEY` |
 
 **With no Finnhub key the figures are made up** (`server/utils/sampleProvider.ts`) and the page
 says "sample data, not the market". With a Finnhub key and no FRED key, the rates tiles say "no
@@ -37,7 +39,10 @@ Where the keys go (never in a committed file):
 
 Finnhub's free plan is for personal use and allows 60 requests a minute; each symbol is one
 request. The indices and metals are funds (SPY, GLD, …) because index levels, the VIX and spot
-metals are not in a free feed.
+metals are not in a free feed. FRED does carry the S&P 500, the Dow, the Nasdaq and the VIX, but
+they stay their owners', who license them: only a government's own figures are read from FRED
+here (the Treasury's, the Federal Reserve's, the statistics bureaus', the Energy Information
+Administration's).
 
 ## Requirements
 

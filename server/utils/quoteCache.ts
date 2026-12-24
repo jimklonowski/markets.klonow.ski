@@ -21,17 +21,18 @@ export class QuoteCache {
 
   constructor(private ttlMs: number, private max = 500, private staleMs = STALE_MS) {}
 
-  /** The quote, while it is fresh. */
-  get(symbol: string, now: number): Quote | undefined {
+  /** The quote, while it is fresh: for `ttlMs`, when the feed's hours make that longer or
+   *  shorter than usual. */
+  get(symbol: string, now: number, ttlMs = this.ttlMs): Quote | undefined {
     const entry = this.entries.get(symbol)
-    return entry && now - entry.storedAt < this.ttlMs ? entry.quote : undefined
+    return entry && now - entry.storedAt < ttlMs ? entry.quote : undefined
   }
 
   /** The quote past its time, for when the feed has nothing newer; gone after `staleMs`. */
-  stale(symbol: string, now: number): Quote | undefined {
+  stale(symbol: string, now: number, ttlMs = this.ttlMs): Quote | undefined {
     const entry = this.entries.get(symbol)
     if (!entry) return undefined
-    if (now - entry.storedAt >= Math.max(this.ttlMs, this.staleMs)) {
+    if (now - entry.storedAt >= Math.max(ttlMs, this.staleMs)) {
       this.entries.delete(symbol)
       return undefined
     }
@@ -63,10 +64,11 @@ export async function cachedQuotes(feed: QuoteFeed, symbols: readonly string[], 
   let cache = caches.get(feed.id)
   if (!cache) caches.set(feed.id, cache = new QuoteCache(feed.ttlMs))
 
+  const ttlMs = feed.ttlAt?.(now) ?? feed.ttlMs
   const found = new Map<string, Quote>()
   const wanted: string[] = []
   for (const symbol of symbols) {
-    const quote = cache.get(symbol, now)
+    const quote = cache.get(symbol, now, ttlMs)
     if (quote) found.set(symbol, quote)
     else wanted.push(symbol)
   }
@@ -81,7 +83,7 @@ export async function cachedQuotes(feed: QuoteFeed, symbols: readonly string[], 
       found.set(quote.symbol, quote)
     }
     for (const symbol of wanted) {
-      const old = found.has(symbol) ? undefined : cache.stale(symbol, now)
+      const old = found.has(symbol) ? undefined : cache.stale(symbol, now, ttlMs)
       if (old) found.set(symbol, old)
     }
   }

@@ -102,6 +102,17 @@ const TEN_YEAR = [
   { date: '2026-12-11', value: '4.41' }
 ]
 
+describe('how long a Finnhub quote is held', () => {
+  it('is half a minute while New York trades and five minutes when nothing does', () => {
+    const feed = finnhubFeed('k', fakeFetch(() => json(APPLE)), new CallBudget())
+    expect(feed.ttlAt?.(Date.UTC(2026, 11, 17, 18, 46))).toBe(30_000) // Thu 13:46
+    expect(feed.ttlAt?.(Date.UTC(2026, 11, 17, 23, 30))).toBe(30_000) // Thu 18:30, after the bell
+    expect(feed.ttlAt?.(Date.UTC(2026, 11, 18, 6, 0))).toBe(300_000) // Fri 01:00
+    expect(feed.ttlAt?.(Date.UTC(2026, 11, 19, 17, 0))).toBe(300_000) // Sat noon
+    expect(feed.ttlAt?.(Date.UTC(2026, 11, 25, 17, 0))).toBe(300_000) // Christmas
+  })
+})
+
 describe('fromFred', () => {
   it('takes the latest reading, the move from the one before, and the run as a sparkline', () => {
     expect(fromFred('US10Y', TEN_YEAR)).toEqual({
@@ -113,6 +124,14 @@ describe('fromFred', () => {
       spark: [4.41, 4.38, 4.39],
       asOf: Date.UTC(2026, 11, 16)
     })
+  })
+
+  it('gives a price its move in percent as well, and a rate none', () => {
+    const oil = [{ date: '2026-12-16', value: '70.70' }, { date: '2026-12-15', value: '70.00' }]
+    expect(fromFred('USOIL', oil, undefined, true)).toMatchObject({ last: 70.7, change: 0.7, changePct: 1 })
+    expect(fromFred('US10Y', TEN_YEAR)).not.toHaveProperty('changePct')
+    // One reading is no move, in any unit.
+    expect(fromFred('USOIL', oil.slice(0, 1), undefined, true)).not.toHaveProperty('changePct')
   })
 
   it('skips the days with no reading, wherever they fall', () => {

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { formatEarningsDate, formatMarketCap, hasFigures, rangePosition } from '#shared/utils/company'
+import { formatEarningsDate, formatMarketCap, hasFigures, normalizeNames, rangePosition } from '#shared/utils/company'
 import type { CompanyFacts } from '#shared/utils/company'
 import { cachedCompany } from '~~/server/utils/companyCache'
+import { cachedNames, rememberName } from '~~/server/utils/companyNames'
 import type { CompanyAnswer } from '~~/server/utils/finnhubCompany'
 import { finnhubCompany, fromFinnhubEarnings, fromFinnhubMetric, fromFinnhubProfile } from '~~/server/utils/finnhubCompany'
 import { CallBudget } from '~~/server/utils/finnhubFeed'
@@ -190,6 +191,57 @@ describe('finnhubCompany', () => {
     // And nothing at all once they are spent.
     expect(await finnhubCompany('k', fetcher as typeof fetch, budget).facts('NVDA', NOW)).toBeNull()
     expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('a ticker\'s name', () => {
+  const profiles = (names: Record<string, string | null>) => vi.fn(async (input: string | URL | Request) => {
+    const symbol = new URL(String(input)).searchParams.get('symbol')!
+    const name = names[symbol]
+    if (name === undefined) return json({ error: 'API limit reached.' }, 429)
+    return json(name === null ? {} : { name, ticker: symbol })
+  })
+
+  it('asks for one profile a symbol, and has an empty name for one the feed does not know', async () => {
+    const fetcher = profiles({ NVDA: 'Nvidia Corp', ZZZZ: null })
+    const names = await finnhubCompany('secret', fetcher as typeof fetch, new CallBudget()).names(['NVDA', 'ZZZZ', 'AAPL'], NOW)
+    // AAPL was refused this time: it is left out, to be asked about again.
+    expect([...names]).toEqual([['NVDA', 'Nvidia Corp'], ['ZZZZ', '']])
+    expect(fetcher.mock.calls.map(call => String(call[0]))).toContain('https://finnhub.io/api/v1/stock/profile2?symbol=NVDA')
+    for (const call of fetcher.mock.calls) expect(String(call[0])).not.toContain('secret')
+  })
+
+  it('asks for a few at a time, from the front, and for none the minute cannot afford', async () => {
+    const symbols = Array.from({ length: 14 }, (_, i) => `T${i}`)
+    const fetcher = profiles(Object.fromEntries(symbols.map(s => [s, `${s} Inc`])))
+    const feed = finnhubCompany('k', fetcher as typeof fetch, new CallBudget(12))
+    expect([...(await feed.names(symbols, NOW)).keys()]).toEqual(symbols.slice(0, 10))
+    expect([...(await feed.names(symbols.slice(10), NOW)).keys()]).toEqual(['T10', 'T11'])
+    expect((await feed.names(['T12'], NOW)).size).toBe(0)
+  })
+
+  it('is remembered for days, and one the feed did not have for hours', async () => {
+    const names = vi.fn(async (symbols: readonly string[]) => new Map(symbols.map(s => [s, s === 'CN2' ? '' : `${s} Inc`])))
+    expect(await cachedNames(['CN1', 'CN2'], NOW, { names })).toEqual({ CN1: 'CN1 Inc', CN2: '' })
+    await cachedNames(['CN1', 'CN2'], NOW + 5 * HOUR, { names })
+    expect(names).toHaveBeenCalledTimes(1)
+    await cachedNames(['CN1', 'CN2'], NOW + 7 * HOUR, { names })
+    expect(names.mock.calls[1]![0]).toEqual(['CN2'])
+    await cachedNames(['CN1'], NOW + 8 * 24 * HOUR, { names })
+    expect(names.mock.calls[2]![0]).toEqual(['CN1'])
+  })
+
+  it('leaves out a ticker the feed did not answer for, and keeps an old name over none', async () => {
+    const silent = { names: async () => new Map<string, string>() }
+    expect(await cachedNames(['CN3'], NOW, silent)).toEqual({})
+    rememberName('CN4', 'Four Corp', NOW)
+    expect(await cachedNames(['CN4'], NOW + 30 * 24 * HOUR, silent)).toEqual({ CN4: 'Four Corp' })
+  })
+
+  it('is kept and shown as one short line of text, under a ticker and nothing else', () => {
+    expect(normalizeNames({ 'NVDA': 'Nvidia  Corp\n', 'BRK.B': 'Berkshire', 'X': '' })).toEqual({ 'NVDA': 'Nvidia Corp', 'BRK.B': 'Berkshire', 'X': '' })
+    expect(normalizeNames({ 'nvda': 'lower', '<b>': 'tag', 'AAPL': 7, 'MSFT': null, 'LONG': 'x'.repeat(200) })).toEqual({ LONG: 'x'.repeat(80) })
+    for (const notNames of [null, undefined, 'text', 7, ['NVDA']]) expect(normalizeNames(notNames)).toEqual({})
   })
 })
 

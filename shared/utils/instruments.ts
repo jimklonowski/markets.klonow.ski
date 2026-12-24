@@ -37,6 +37,13 @@ export interface BoardGroup {
 //
 // The rates are the Federal Reserve's own series, for the figure and for the chart: the widget
 // refuses TradingView's yield symbols (TVC:US10Y) but draws FRED's.
+//
+// Everything read from FRED here is a government's own figure (the Treasury's, the Federal
+// Reserve's, the statistics bureaus', the Energy Information Administration's), free to show.
+// FRED also carries the S&P 500, the Dow, the Nasdaq, the VIX and the bond indexes' spreads, but
+// those stay their owners' (S&P Dow Jones, Nasdaq, Cboe, ICE), who ask for a licence to
+// republish: they are not for this board. A FRED symbol is spelled so that it is no exchange's
+// ticker (USOIL, not WTI, which is one), since it takes that address away from the ticker.
 export const BOARD_GROUPS: readonly BoardGroup[] = [
   {
     id: 'indices',
@@ -62,16 +69,34 @@ export const BOARD_GROUPS: readonly BoardGroup[] = [
     ]
   },
   {
+    // Spot prices as the Energy Information Administration publishes them, and the Federal
+    // Reserve's dollar index: daily figures (gasoline weekly) that reach FRED some days late.
+    id: 'energy',
+    label: 'Energy and the dollar',
+    note: 'via FRED, days behind',
+    instruments: [
+      { symbol: 'USOIL', name: 'WTI crude', kind: 'price', tv: 'FRED:DCOILWTICO', fred: { series: 'DCOILWTICO' } },
+      { symbol: 'UKOIL', name: 'Brent crude', kind: 'price', tv: 'FRED:DCOILBRENTEU', fred: { series: 'DCOILBRENTEU' } },
+      { symbol: 'NATGAS', name: 'Henry Hub', kind: 'price', tv: 'FRED:DHHNGSP', fred: { series: 'DHHNGSP' } },
+      { symbol: 'GASOLINE', name: 'US regular', kind: 'price', tv: 'FRED:GASREGW', fred: { series: 'GASREGW' } },
+      { symbol: 'USDIDX', name: 'Broad dollar', kind: 'price', tv: 'FRED:DTWEXBGS', fred: { series: 'DTWEXBGS' } }
+    ]
+  },
+  {
     id: 'rates',
-    label: 'Rates and inflation',
+    label: 'Rates and the economy',
     note: 'via FRED',
     instruments: [
       { symbol: 'US2Y', name: 'Treasury', kind: 'yield', tv: 'FRED:DGS2', fred: { series: 'DGS2' } },
       { symbol: 'US10Y', name: 'Treasury', kind: 'yield', tv: 'FRED:DGS10', fred: { series: 'DGS10' } },
       { symbol: 'US30Y', name: 'Treasury', kind: 'yield', tv: 'FRED:DGS30', fred: { series: 'DGS30' } },
       { symbol: 'T10Y2Y', name: '10Y less 2Y', kind: 'yield', tv: 'FRED:T10Y2Y', fred: { series: 'T10Y2Y' } },
+      { symbol: 'REAL10Y', name: '10Y after inflation', kind: 'yield', tv: 'FRED:DFII10', fred: { series: 'DFII10' } },
+      { symbol: 'BE10Y', name: '10Y breakeven', kind: 'yield', tv: 'FRED:T10YIE', fred: { series: 'T10YIE' } },
+      { symbol: 'FEDFUNDS', name: 'Fed funds', kind: 'yield', tv: 'FRED:FEDFUNDS', fred: { series: 'FEDFUNDS' } },
       { symbol: 'CPI', name: 'Year on year', kind: 'percent', tv: 'ECONOMICS:USIRYY', fred: { series: 'CPIAUCSL', units: 'pc1' } },
-      { symbol: 'FEDFUNDS', name: 'Fed funds', kind: 'yield', tv: 'FRED:FEDFUNDS', fred: { series: 'FEDFUNDS' } }
+      { symbol: 'UNRATE', name: 'Unemployment', kind: 'percent', tv: 'FRED:UNRATE', fred: { series: 'UNRATE' } },
+      { symbol: 'GDP', name: 'Real growth', kind: 'percent', tv: 'FRED:A191RL1Q225SBEA', fred: { series: 'A191RL1Q225SBEA' } }
     ]
   }
 ]

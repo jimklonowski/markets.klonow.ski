@@ -7,17 +7,21 @@
 // time of the last trade in seconds. A symbol it does not know comes back as zeros, not an error.
 //
 // The free plan allows 60 requests a minute (and no more than 30 in one second). A quote is held
-// for TTL_MS, so a symbol costs one request per that interval however many readers poll for it.
+// for TTL_MS, so a symbol costs one request per that interval however many readers poll for it;
+// and for QUIET_TTL_MS overnight, at a weekend and on a holiday, when nothing trades and the
+// same figure would come back (the hours before and after the bell do trade, and are not quiet).
 // That alone is not enough: nine funds and a full watchlist are 39 symbols, 78 requests a minute.
 // So the feed counts what it has spent and asks for no more than it may; the symbols left over
 // keep their last figure and come first next time (quoteCache.ts). The count is this Worker
 // instance's own, like the cache: two busy instances could still overrun, and Finnhub's 429 is
 // then handled the same way.
+import { nyseTrading } from '#shared/utils/marketClock'
 import type { Quote } from '#shared/utils/quotes'
 import type { QuoteFeed } from './quoteProvider'
 
 const ENDPOINT = 'https://finnhub.io/api/v1/quote'
 const TTL_MS = 30_000
+const QUIET_TTL_MS = 5 * 60_000
 const TIMEOUT_MS = 5_000
 /** Under the 60 allowed, with room for a second instance's first board. */
 const PER_MINUTE = 45
@@ -97,6 +101,7 @@ export function finnhubFeed(apiKey: string, fetcher: typeof fetch = fetch, budge
   return {
     id: 'finnhub',
     ttlMs: TTL_MS,
+    ttlAt: now => (nyseTrading(now) ? TTL_MS : QUIET_TTL_MS),
     async quotes(symbols, now) {
       // From the front: the caller puts the symbols it has waited longest for first.
       const affordable = symbols.slice(0, budget.take(symbols.length, now))

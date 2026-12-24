@@ -11,7 +11,9 @@ import type { QuoteFeed } from './quoteProvider'
 const LEVELS: Record<string, number> = {
   SPY: 608, QQQ: 532, DIA: 449, IWM: 236, VIXY: 44.6,
   GLD: 244, SLV: 28.2, PPLT: 86.4, CPER: 26.1,
-  US2Y: 4.24, US10Y: 4.39, US30Y: 4.58, T10Y2Y: 0.15, CPI: 2.7, FEDFUNDS: 4.5
+  USOIL: 70.4, UKOIL: 74.1, NATGAS: 3.2, GASOLINE: 3.05, USDIDX: 121.5,
+  US2Y: 4.24, US10Y: 4.39, US30Y: 4.58, T10Y2Y: 0.15, REAL10Y: 2.05, BE10Y: 2.3, FEDFUNDS: 4.5,
+  CPI: 2.7, UNRATE: 4.2, GDP: 2.8
 }
 
 const MINUTE = 60_000

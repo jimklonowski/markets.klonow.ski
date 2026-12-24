@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nyseSession } from '#shared/utils/marketClock'
+import { nyseSession, nyseTrading } from '#shared/utils/marketClock'
 
 // New York is UTC-5 in December and UTC-4 in July.
 const at = (iso: string) => nyseSession(new Date(iso))
@@ -108,5 +108,27 @@ describe('the exchange\'s half days', () => {
     expect(at('2027-07-02T19:00:00Z')).toEqual({ open: true, minutes: 60 })
     // Christmas 2027 is kept on Friday the 24th: Thursday the 23rd is a full session.
     expect(at('2027-12-23T20:00:00Z')).toEqual({ open: true, minutes: 60 })
+  })
+})
+
+describe('nyseTrading', () => {
+  const trading = (iso: string) => nyseTrading(new Date(iso))
+
+  it('is on from 04:00 to 20:00 New York time on a day with a session', () => {
+    expect(trading('2026-12-17T08:59:00Z')).toBe(false) // Thu 03:59
+    expect(trading('2026-12-17T09:00:00Z')).toBe(true) // 04:00, before the bell
+    expect(trading('2026-12-17T18:46:00Z')).toBe(true) // the session
+    expect(trading('2026-12-18T00:59:00Z')).toBe(true) // Thu 19:59, after the bell
+    expect(trading('2026-12-18T01:00:00Z')).toBe(false) // Thu 20:00
+  })
+
+  it('is off for a weekend and a holiday, whatever the hour', () => {
+    expect(trading('2026-12-19T17:00:00Z')).toBe(false) // Sat noon
+    expect(trading('2026-12-25T17:00:00Z')).toBe(false) // Christmas, a Friday
+    expect(trading('2026-12-24T22:00:00Z')).toBe(true) // Christmas Eve 17:00: shut early, still trading after
+  })
+
+  it('takes a number for the time as well as a date', () => {
+    expect(nyseTrading(Date.parse('2026-12-17T18:46:00Z'))).toBe(true)
   })
 })

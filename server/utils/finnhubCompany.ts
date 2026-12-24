@@ -22,6 +22,9 @@ const DAY_MS = 24 * 60 * 60_000
 /** How far ahead a report is looked for: a quarter and some. */
 const EARNINGS_DAYS = 120
 const MAX_NAME = 80
+/** The most names asked for at once: they go out beside a board's worth of quotes, and the two
+ *  together must stay under the feed's limit for one second. */
+const NAMES_AT_ONCE = 10
 const MAX_INDUSTRY = 48
 
 type Fields = Record<string, unknown>
@@ -136,6 +139,10 @@ export interface CompanyFeed {
   /** What the feed has on the symbol, or null when it could not be asked or gave no answer at
    *  all. A symbol it knows nothing about is an answer: facts with nothing in them. */
   facts(symbol: string, now: number): Promise<CompanyAnswer | null>
+  /** The names of as many of the symbols as could be asked for and were answered, from the
+   *  front of the list: one request each. A symbol the feed has no name for is there with an
+   *  empty one; a symbol not asked or not answered is left out, to be asked again. */
+  names(symbols: readonly string[], now: number): Promise<Map<string, string>>
 }
 
 export function finnhubCompany(apiKey: string, fetcher: typeof fetch = fetch, budget: CallBudget = finnhubBudget): CompanyFeed {
@@ -158,6 +165,16 @@ export function finnhubCompany(apiKey: string, fetcher: typeof fetch = fetch, bu
   }
 
   return {
+    async names(symbols, now) {
+      const affordable = symbols.slice(0, budget.take(Math.min(symbols.length, NAMES_AT_ONCE), now))
+      const found = new Map<string, string>()
+      await Promise.all(affordable.map(async (symbol) => {
+        const profile = await ask(`/stock/profile2?symbol=${encodeURIComponent(symbol)}`)
+        if (profile !== undefined) found.set(symbol, fromFinnhubProfile(profile).name ?? '')
+      }))
+      return found
+    },
+
     async facts(symbol, now) {
       const s = encodeURIComponent(symbol)
       // The most telling first: when the minute's requests are nearly spent, what can still be

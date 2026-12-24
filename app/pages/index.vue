@@ -79,7 +79,7 @@
                 class="relative flex min-w-0 flex-col"
               >
                 <QuoteTile
-                  :instrument="instrumentFor(symbol)"
+                  :instrument="named(symbol)"
                   :quote="book[symbol]"
                   :pending="waiting(symbol)"
                   class="flex-1"
@@ -126,6 +126,10 @@
               </li>
             </ul>
           </section>
+
+          <!-- Under the rates it is drawn from. Last in the column: it arrives after the page
+               (fetched in the browser), and nothing below it has to move. -->
+          <YieldCurve />
         </template>
       </div>
 
@@ -156,6 +160,12 @@ watch(() => watchlist.value.length, (count) => {
 })
 
 const { book, failed, waiting, retry, ready } = useQuotes(() => [...BOARD_SYMBOLS, ...watchlist.value])
+
+// What the reader's tickers are called, beside the symbol as a fund's name is: learned in the
+// browser, a few at a time, and kept there.
+const names = useCompanyNames(watchlist)
+const named = (symbol: string) => ({ ...instrumentFor(symbol), name: names.value[symbol] ?? '' })
+
 await ready
 
 const hasQuotes = computed(() => Object.keys(book.value).length > 0)
