@@ -1,6 +1,6 @@
 {
   "name": "markets-klonow-ski",
-  "version": "2026.12.22",
+  "version": "2026.12.24",
   "description": "Markets at a glance",
   "author": "Jim Klonowski <jim@jimklonowski.com>",
   "private": true,
@@ -21,7 +21,7 @@
     "deploy": "pnpm run check && pnpm run build && wrangler deploy"
   },
   "dependencies": {
-    "@klonowski/base": "github:jimklonowski/base.klonow.ski#2026.12.24",
+    "@klonowski/base": "github:jimklonowski/base.klonow.ski#2026.12.24b",
     "@nuxt/ui": "^4.13.2",
     "@tanstack/charts": "1.6.1",
     "nuxt": "4.7.1",
@@ -33,7 +33,7 @@
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.4.2",
-    "wrangler": "^4.175.0"
+    "wrangler": "^4.177.0"
   },
   "packageManager": "pnpm@12.29.0"
 }
