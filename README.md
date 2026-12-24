@@ -18,13 +18,14 @@ Two pages so far:
 | --- | --- | --- |
 | Stocks and funds (the watchlist, the index and metal funds) | [Finnhub](https://finnhub.io) `/quote`, held 30 seconds | `NUXT_FINNHUB_API_KEY` |
 | Headlines: the market's, held 5 minutes; one ticker's, held 15 | Finnhub `/news` and `/company-news` | `NUXT_FINNHUB_API_KEY` |
+| A company's or fund's facts on its chart page (name, market value, the year's range, price returns, the next earnings date), held 6 hours | Finnhub `/stock/profile2`, `/stock/metric` and `/calendar/earnings`: three requests a symbol | `NUXT_FINNHUB_API_KEY` |
 | Treasury yields, the 10Y less 2Y spread, CPI, fed funds | [FRED](https://fred.stlouisfed.org), held an hour | `NUXT_FRED_API_KEY` |
 
 **With no Finnhub key the figures are made up** (`server/utils/sampleProvider.ts`) and the page
 says "sample data, not the market". With a Finnhub key and no FRED key, the rates tiles say "no
-quote". There is no sample news: without a Finnhub key the list says no news feed is set up. A
-headline links out to its publisher; no article text is kept. The TradingView chart is always
-real, from TradingView's own feed.
+quote". There is no sample news: without a Finnhub key the list says no news feed is set up, and
+a chart page has no fundamentals. A headline links out to its publisher; no article text is
+kept. The TradingView chart is always real, from TradingView's own feed.
 
 Where the keys go (never in a committed file):
 

@@ -11,10 +11,12 @@
         <h1 class="num-display text-big leading-none">
           {{ symbol }}
         </h1>
+        <!-- The board's own name for it, or the company's from the feed (its text, shown as text).
+             A ticker's line is kept while its name is on the way, so the heading does not jump. -->
         <span
-          v-if="instrument.name"
-          class="text-label tracking-[0.06em] text-muted uppercase"
-        >{{ instrument.name }}</span>
+          v-if="instrument.name || !instrument.fred"
+          class="min-h-lh text-label tracking-[0.06em] text-muted uppercase"
+        >{{ instrument.name || subtitle }}</span>
       </div>
 
       <div
@@ -110,6 +112,13 @@
           </dl>
         </section>
 
+        <!-- Fetched in the browser, like the news: the page does not wait on it. -->
+        <CompanyFacts
+          v-if="facts && hasFigures(facts)"
+          :facts="facts"
+          :last="quote?.last"
+        />
+
         <!-- A ticker's own news; a Treasury yield or CPI has none, so its page gets the market's. -->
         <NewsList
           :label="instrument.fred ? 'Market news' : `News for ${symbol}`"
@@ -156,6 +165,19 @@ const figures = computed(() => {
   ]
   return rows.flatMap(([label, value]) => (value === undefined ? [] : { label, value: formatFigure(value, instrument.kind) }))
 })
+
+// The company's slow facts (its name, its size, the year's range, its next report), for a ticker
+// only: a Treasury yield has none. Asked for in the browser once the page is up, and not again:
+// they change by the day.
+const { data: company } = useLazyFetch('/api/company', {
+  key: `company:${symbol}`,
+  server: false,
+  immediate: !instrument.fred,
+  query: { symbol }
+})
+const facts = computed(() => company.value?.facts ?? null)
+/** `NVIDIA Corp · Semiconductors` */
+const subtitle = computed(() => [facts.value?.name, facts.value?.industry].filter(Boolean).join(' · '))
 
 const { has, add, remove } = useWatchlist()
 function toggleWatch() {
