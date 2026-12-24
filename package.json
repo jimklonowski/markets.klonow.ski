@@ -21,7 +21,7 @@
     "deploy": "pnpm run check && pnpm run build && wrangler deploy"
   },
   "dependencies": {
-    "@klonowski/base": "github:jimklonowski/base.klonow.ski#2026.12.22b",
+    "@klonowski/base": "github:jimklonowski/base.klonow.ski#2026.12.24",
     "@nuxt/ui": "^4.13.2",
     "nuxt": "4.7.1",
     "tailwindcss": "^4.3.5",

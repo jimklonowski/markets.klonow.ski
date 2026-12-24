@@ -21,7 +21,7 @@
         class="flex flex-col gap-1 border-b border-line-soft py-2.5"
       >
         <span class="text-label tracking-[0.06em] text-muted uppercase">
-          <time :datetime="new Date(item.at).toISOString()">{{ formatNewsTime(item.at, now.getTime()) }}</time><template v-if="item.source"> · {{ item.source }}</template>
+          <time :datetime="new Date(item.at).toISOString()">{{ formatNewsTime(item.at, now) }}</time><template v-if="item.source"> · {{ item.source }}</template>
         </span>
         <!-- Out to the publisher, in a new tab: the board stays where it was. The headline is the
              feed's text, shown as text. -->
@@ -90,11 +90,9 @@ const message = computed(() => {
   return props.symbol ? `no news for ${props.symbol} this week` : 'no news right now'
 })
 
-// "13:42" becomes "Dec 17" when the day turns over.
-const now = useNow({ scheduler: tick => useIntervalFn(tick, 60_000) })
+// "13:42" becomes "Dec 17" when the day turns over: the suite's clock (base layer) ticks.
+const now = useSuiteNow()
 
-const visibility = useDocumentVisibility()
-useIntervalFn(() => {
-  if (visibility.value === 'visible') refresh()
-}, REFRESH_MS)
+// Again every few minutes, while the tab is the one in view (base layer).
+useSuitePoll(() => refresh(), REFRESH_MS)
 </script>

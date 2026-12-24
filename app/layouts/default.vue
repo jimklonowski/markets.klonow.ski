@@ -1,11 +1,7 @@
 <template>
   <div class="flex min-h-dvh flex-col">
-    <a
-      href="#main"
-      class="sr-only border border-line-accent bg-raised text-label font-medium tracking-[0.1em] text-accent uppercase focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2"
-    >
-      Skip to content
-    </a>
+    <!-- To #main, below (base layer). -->
+    <SuiteSkipLink />
 
     <!-- The suite's bars (base layer). The field in the middle opens a symbol's chart. -->
     <SuiteHeader name="markets">
@@ -13,22 +9,26 @@
     </SuiteHeader>
 
     <SuiteStatusLine>
-      <!-- The reader's date and the exchange's clock: the server's "now" is neither the reader's
-           day nor, a moment later, the right minute, so this part waits for the browser. -->
+      <!-- The reader's date: the server does not know their time zone, so it waits for the
+           browser. -->
       <ClientOnly>
         <time>{{ today }}</time>
-        <span>NYSE <b
-          class="font-medium"
-          :class="session.open ? 'text-up' : 'text-body'"
-        >{{ session.open ? '● open' : 'closed' }}</b></span>
-        <span>{{ session.open ? 'closes' : 'opens' }} in <b class="font-medium text-body">{{ formatMinutes(session.minutes) }}</b></span>
-        <!-- Here because they are only ever known in the browser: the page's quotes arrive after
-             this frame's server render, and a refresh can only fail there. -->
-        <span v-if="asOf">quotes as of <b class="font-medium text-accent">{{ asOf }}</b></span>
-        <span v-if="failed">quotes <b class="font-medium text-warn">not updating</b></span>
         <template #fallback>
           <span aria-hidden="true">··· ····-··-··</span>
         </template>
+      </ClientOnly>
+      <!-- The exchange's clock is New York's wherever the reader is, and counted from the suite's
+           clock, which the browser takes over from the server: both write the same thing. -->
+      <span>NYSE <b
+        class="font-medium"
+        :class="session.open ? 'text-up' : 'text-body'"
+      >{{ session.open ? '● open' : 'closed' }}</b><template v-if="session.holiday"> · {{ session.holiday }}</template></span>
+      <span>{{ session.open ? (session.early ? 'closes early' : 'closes') : 'opens' }} in <b class="font-medium text-body">{{ formatMinutes(session.minutes) }}</b></span>
+      <!-- Only ever known in the browser: the page's quotes arrive after this frame's server
+           render, their time is told in the reader's zone, and a refresh can only fail there. -->
+      <ClientOnly>
+        <span v-if="asOf">quotes as of <b class="font-medium text-accent">{{ asOf }}</b></span>
+        <span v-if="failed">quotes <b class="font-medium text-warn">not updating</b></span>
       </ClientOnly>
       <span
         v-if="source?.sample"
@@ -80,8 +80,9 @@ await callOnce('quote-source', async () => {
   }
 })
 
-// Half a minute is as fine as "closes in 2h 14m" needs.
-const now = useNow({ scheduler: tick => useIntervalFn(tick, 30_000) })
+// The suite's clock (base layer): stamped by the server, kept through hydration, then the
+// browser's, ticking every half minute. That is as fine as "closes in 2h 14m" needs.
+const now = useSuiteNow()
 const session = computed(() => nyseSession(now.value))
 
 // How fresh the page's prices are: the time of the newest trade among them. It is what the feed
@@ -91,12 +92,12 @@ const book = useState<Record<string, Quote>>('quote-book', () => ({}))
 const asOf = computed(() => {
   if (!source.value || source.value.sample) return ''
   const times = Object.values(book.value).filter(q => !instrumentFor(q.symbol).fred).map(q => q.asOf)
-  return times.length ? formatAsOf(Math.max(...times), now.value.getTime()) : ''
+  return times.length ? formatAsOf(Math.max(...times), now.value) : ''
 })
 
 /** `Thu 2026-12-17`, in the reader's time zone. */
 const today = computed(() => {
-  const d = now.value
+  const d = new Date(now.value)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 })

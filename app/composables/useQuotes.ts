@@ -38,17 +38,10 @@ export function useQuotes(symbols: MaybeRefOrGetter<readonly string[]>) {
   // Runs once on the server and is not repeated on hydration: the book travels in the payload.
   const ready = useAsyncData(`quotes:${wanted.value}`, () => load().then(() => true))
 
-  if (import.meta.client) {
-    const visibility = useDocumentVisibility()
-    watch(wanted, load)
-    // A tab in the background asks for nothing, and catches up the moment it is looked at.
-    useIntervalFn(() => {
-      if (visibility.value === 'visible') load()
-    }, POLL_MS)
-    watch(visibility, (state) => {
-      if (state === 'visible') load()
-    })
-  }
+  if (import.meta.client) watch(wanted, load)
+  // A tab in the background asks for nothing, and catches up when it is looked at again if a
+  // turn was missed (base layer; in the browser only).
+  useSuitePoll(load, POLL_MS)
 
   return {
     book: readonly(book),
