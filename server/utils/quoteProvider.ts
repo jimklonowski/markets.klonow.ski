@@ -3,12 +3,14 @@
 // adding or changing a feed touches this file and the feed's own.
 //
 // With a Finnhub key set (NUXT_FINNHUB_API_KEY) the desk is live: tickers from Finnhub, the
-// Federal Reserve's series from FRED (NUXT_FRED_API_KEY). Without one it is the sample feed,
-// whose made-up figures the page marks as such.
+// Federal Reserve's series from FRED (NUXT_FRED_API_KEY), coins from Kraken, which asks for no
+// key. Without one it is the sample feed, whose made-up figures the page marks as such: the
+// coins too, since a real price among made-up ones would not say which it was.
 import { instrumentFor } from '#shared/utils/instruments'
 import type { Quote, QuoteSource } from '#shared/utils/quotes'
 import { finnhubFeed } from './finnhubFeed'
 import { fredFeed } from './fredFeed'
+import { krakenFeed } from './krakenFeed'
 import { cachedQuotes } from './quoteCache'
 import { sampleFeed } from './sampleProvider'
 
@@ -48,17 +50,21 @@ export function quoteDesk(config: DeskConfig): QuoteDesk {
 
   const stocks = finnhubFeed(config.finnhubApiKey)
   const rates = config.fredApiKey ? fredFeed(config.fredApiKey) : NO_FEED
+  const coins = krakenFeed()
   return {
     source: {
       id: 'live',
-      label: config.fredApiKey ? 'Finnhub, FRED' : 'Finnhub',
+      label: config.fredApiKey ? 'Finnhub, FRED, Kraken' : 'Finnhub, Kraken',
       sample: false,
       // FRED's terms of use ask for this wording wherever its data is shown.
       ...(config.fredApiKey
         ? { notice: 'This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.' }
         : {})
     },
-    feedFor: symbol => (instrumentFor(symbol).fred ? rates : stocks)
+    feedFor: (symbol) => {
+      const instrument = instrumentFor(symbol)
+      return instrument.fred ? rates : instrument.kraken ? coins : stocks
+    }
   }
 }
 

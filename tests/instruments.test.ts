@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BOARD_GROUPS, BOARD_SYMBOLS, DEFAULT_WATCHLIST, MAX_SYMBOLS, MAX_WATCHLIST,
-  instrumentFor, normalizeSymbol, normalizeWatchlist, onBoard, parseSymbols
+  BOARD_GROUPS, BOARD_SYMBOLS, DEFAULT_WATCHLIST, MAX_SYMBOLS, MAX_WATCHLIST, SPOT_METALS,
+  instrumentFor, isTicker, normalizeSymbol, normalizeWatchlist, onBoard, parseSymbols
 } from '#shared/utils/instruments'
 
 describe('the board', () => {
@@ -25,19 +25,49 @@ describe('the board', () => {
     expect(instrumentFor('NVDA')).toEqual({ symbol: 'NVDA', name: '', kind: 'price' })
   })
 
-  it('reads rates and energy from FRED and everything else as a ticker', () => {
+  it('reads rates and energy from FRED, coins from Kraken and everything else as a ticker', () => {
     const rates = BOARD_GROUPS.find(g => g.id === 'rates')!
     const fromFred = [rates, BOARD_GROUPS.find(g => g.id === 'energy')!]
+    const fromKraken = [BOARD_GROUPS.find(g => g.id === 'crypto')!, BOARD_GROUPS.find(g => g.id === 'stablecoins')!]
     for (const group of BOARD_GROUPS) {
       for (const instrument of group.instruments) {
         expect(Boolean(instrument.fred), instrument.symbol).toBe(fromFred.includes(group))
-        // A fund or a barrel is a price: its figure is dollars, with a percentage move.
-        if (group !== rates) expect(instrument.kind).toBe('price')
+        expect(Boolean(instrument.kraken), instrument.symbol).toBe(fromKraken.includes(group))
+        expect(isTicker(instrument), instrument.symbol).toBe(!fromFred.includes(group) && !fromKraken.includes(group))
+        // A fund, a barrel or a coin is a price: its figure is dollars, with a percentage move.
+        if (group !== rates) expect(['price', 'fine']).toContain(instrument.kind)
         // A FRED figure's chart is FRED's own series, or one named for it.
         if (instrument.fred) expect(instrument.tv, instrument.symbol).toBeTruthy()
       }
     }
     expect(instrumentFor('CPI').fred).toEqual({ series: 'CPIAUCSL', units: 'pc1' })
+  })
+
+  it('spells a coin as its pair, charts it on Kraken, and pegs only the stablecoins', () => {
+    const coins = BOARD_GROUPS.flatMap(g => g.instruments).filter(i => i.kraken)
+    expect(coins.map(i => i.symbol)).toEqual(expect.arrayContaining(['BTC-USD', 'ETH-USD', 'DOGE-USD', 'USDT-USD', 'USDC-USD']))
+    for (const coin of coins) {
+      // BTC and ETH alone are funds' tickers in New York: the pair is nobody's.
+      expect(coin.symbol, coin.symbol).toMatch(/^[A-Z0-9]+-USD$/)
+      expect(coin.tv, coin.symbol).toMatch(/^KRAKEN:[A-Z0-9]+USD$/)
+      // The name Kraken answers under: letters and digits only, safe in an address.
+      expect(coin.kraken, coin.symbol).toMatch(/^[A-Z0-9]+USD$/)
+      expect(onBoard(coin.symbol)).toBe(true)
+    }
+    const stable = BOARD_GROUPS.find(g => g.id === 'stablecoins')!.instruments
+    for (const coin of coins) expect(coin.peg, coin.symbol).toBe(stable.includes(coin) ? 1 : undefined)
+    // To four decimals: the cents of a dollar coin say nothing.
+    for (const coin of stable) expect(coin.kind).toBe('fine')
+    expect(new Set(coins.map(i => i.kraken)).size).toBe(coins.length)
+  })
+
+  it('names the spot metals for TradingView\'s widget, which refuses the futures', () => {
+    expect(SPOT_METALS.length).toBeGreaterThan(0)
+    for (const metal of SPOT_METALS) {
+      expect(metal.name).toBeTruthy()
+      expect(metal.tv).toMatch(/^[A-Z]+:[A-Z]+$/)
+      expect(metal.tv).not.toMatch(/^(COMEX|NYMEX|CME|CBOT)/)
+    }
   })
 
   it('reads none of the series FRED carries for owners who license them', () => {

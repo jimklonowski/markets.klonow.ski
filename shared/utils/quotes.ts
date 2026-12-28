@@ -5,7 +5,8 @@ export interface Quote {
   symbol: string
   /** The last price, or the latest reading of a rate. */
   last: number
-  /** The move since the previous close (or the previous reading), in the figure's own units. */
+  /** The move since the previous close (or the previous reading, or for a coin the start of the
+   *  day), in the figure's own units. For a coin with a peg, how far it is from the peg. */
   change: number
   /** The same move in percent. Left out for a rate: a percentage of a percentage misleads. */
   changePct?: number
@@ -52,10 +53,14 @@ function price(value: number): string {
   return (Math.abs(value) >= 100_000 ? GROUPED_0 : GROUPED_2).format(Math.abs(value))
 }
 
-/** The figure itself: `6,104.22`, `4.39%`, `2.7%`. */
+/** How many decimals a fine price is quoted to: a coin at 0.0472, a dollar coin at 0.9990. */
+const FINE_PLACES = 4
+
+/** The figure itself: `6,104.22`, `0.0472`, `4.39%`, `2.7%`. */
 export function formatFigure(value: number, kind: FigureKind): string {
   const sign = value < 0 ? MINUS : ''
   if (kind === 'price') return sign + price(value)
+  if (kind === 'fine') return sign + Math.abs(value).toFixed(FINE_PLACES)
   return `${sign}${Math.abs(value).toFixed(kind === 'yield' ? 2 : 1)}%`
 }
 
@@ -67,7 +72,7 @@ export interface Move {
   direction: Direction
   /** ▲ or ▼, so the direction is never told by color alone. */
   arrow: string
-  /** `+18.40`, `−2.0 bp`, `+0.1 pt` */
+  /** `+18.40`, `−0.0010`, `−2.0 bp`, `+0.1 pt` */
   change: string
   /** `+0.30%`, or empty where the quote has no percentage. */
   pct: string
@@ -77,14 +82,17 @@ export interface Move {
  *  points, a rate in points. */
 export function formatMove(quote: Pick<Quote, 'change' | 'changePct'>, kind: FigureKind): Move {
   // A move too small to show is no move: the arrow never disagrees with the figure beside it
-  // (▲ +0.0 pt). A tenth of a basis point for a yield, a tenth of a point for a rate.
-  const moved = kind === 'price' ? quote.change : Number(quote.change.toFixed(kind === 'yield' ? 3 : 1))
+  // (▲ +0.0 pt). A tenth of a basis point for a yield, a tenth of a point for a rate, the last
+  // decimal of a fine price.
+  const moved = kind === 'price' ? quote.change : Number(quote.change.toFixed(kind === 'yield' ? 3 : kind === 'fine' ? FINE_PLACES : 1))
   const dir = direction(moved)
   const sign = dir === 'down' ? MINUS : dir === 'up' ? '+' : ''
   const size = Math.abs(moved)
   const change = kind === 'price'
     ? sign + price(size)
-    : kind === 'yield' ? `${sign}${(size * 100).toFixed(1)} bp` : `${sign}${size.toFixed(1)} pt`
+    : kind === 'fine'
+      ? sign + size.toFixed(FINE_PLACES)
+      : kind === 'yield' ? `${sign}${(size * 100).toFixed(1)} bp` : `${sign}${size.toFixed(1)} pt`
   const pct = quote.changePct === undefined
     ? ''
     : `${quote.changePct < 0 ? MINUS : quote.changePct > 0 ? '+' : ''}${Math.abs(quote.changePct).toFixed(2)}%`
@@ -107,6 +115,16 @@ export function sparkPoints(series: readonly number[], width = 100, height = 28,
       return `${(pad + i * step).toFixed(1)},${y.toFixed(1)}`
     })
     .join(' ')
+}
+
+/** Where a figure falls in the same box, top to bottom, for a line drawn across the sparkline at
+ *  it (zero, under a spread). Null when the series never reaches it, or has nothing to scale by. */
+export function sparkLevel(series: readonly number[], value: number, height = 28, pad = 2): number | null {
+  if (series.length < 2) return null
+  const min = Math.min(...series)
+  const max = Math.max(...series)
+  if (max === min || value < min || value > max) return null
+  return Number((height - pad - ((value - min) / (max - min)) * (height - pad * 2)).toFixed(1))
 }
 
 /** When a quote is from, for the status line: `14:32` for one from today, `Dec 16 16:00` for an

@@ -13,7 +13,9 @@ const LEVELS: Record<string, number> = {
   GLD: 244, SLV: 28.2, PPLT: 86.4, CPER: 26.1,
   USOIL: 70.4, UKOIL: 74.1, NATGAS: 3.2, GASOLINE: 3.05, USDIDX: 121.5,
   US2Y: 4.24, US10Y: 4.39, US30Y: 4.58, T10Y2Y: 0.15, REAL10Y: 2.05, BE10Y: 2.3, FEDFUNDS: 4.5,
-  CPI: 2.7, UNRATE: 4.2, GDP: 2.8
+  CPI: 2.7, UNRATE: 4.2, GDP: 2.8,
+  // The coins; one with a peg starts at its peg.
+  ...{ 'BTC-USD': 48_500, 'ETH-USD': 1_540, 'SOL-USD': 59, 'XRP-USD': 0.76, 'DOGE-USD': 0.047 }
 }
 
 const MINUTE = 60_000
@@ -48,12 +50,15 @@ const round = (value: number, places: number) => Number(value.toFixed(places))
 
 export function sampleQuote(symbol: string, now: number): Quote {
   const seed = hash(symbol)
-  const { kind } = instrumentFor(symbol)
-  const level = LEVELS[symbol] ?? 20 + (seed % 48_000) / 100
-  // A price swings a percent or so of itself; a rate a few hundredths of a point.
-  const places = kind === 'percent' ? 1 : 2
+  const { kind, peg, kraken } = instrumentFor(symbol)
+  const priced = kind === 'price' || kind === 'fine'
+  const level = peg ?? LEVELS[symbol] ?? 20 + (seed % 48_000) / 100
+  // A price swings a percent or so of itself; a coin with a peg a few hundredths of a cent round
+  // it; a rate a few hundredths of a point.
+  const places = kind === 'percent' ? 1 : kind === 'fine' ? 4 : 2
+  const swing = peg === undefined ? 0.012 : 0.0006
   const at = (time: number) => round(
-    kind === 'price' ? level * (1 + 0.012 * wander(seed, time / MINUTE)) : level + 0.04 * wander(seed, time / MINUTE),
+    priced ? level * (1 + swing * wander(seed, time / MINUTE)) : level + 0.04 * wander(seed, time / MINUTE),
     places
   )
 
@@ -66,7 +71,7 @@ export function sampleQuote(symbol: string, now: number): Quote {
     symbol,
     last,
     change,
-    ...(kind === 'price'
+    ...(priced
       ? {
           changePct: round((change / previousClose) * 100, 2),
           open: spark[0]!,
@@ -74,8 +79,10 @@ export function sampleQuote(symbol: string, now: number): Quote {
           low: Math.min(...spark)
         }
       : {}),
-    previousClose,
-    spark,
+    // A coin has no close, and one with a peg no line (krakenFeed.ts): the sample is shaped
+    // like the feed it stands in for.
+    ...(kraken ? {} : { previousClose }),
+    ...(peg === undefined ? { spark } : {}),
     asOf: now
   }
 }

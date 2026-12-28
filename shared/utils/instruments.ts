@@ -2,9 +2,10 @@
 // adds themselves. Plain TypeScript with no imports, so the server, the page and the tests all
 // load the same file.
 
-/** How a figure reads: a price, a yield (changes in basis points) or a rate in percent (changes
- *  in points). */
-export type FigureKind = 'price' | 'yield' | 'percent'
+/** How a figure reads: a price, a price quoted to four decimals (a coin worth cents, or one
+ *  pegged to a dollar, where the cents say nothing), a yield (changes in basis points) or a rate
+ *  in percent (changes in points). */
+export type FigureKind = 'price' | 'fine' | 'yield' | 'percent'
 
 export interface Instrument {
   /** What the tile shows and what the address carries: /chart/NVDA. */
@@ -17,6 +18,12 @@ export interface Instrument {
    *  ticker, quoted by the stock feed. `units: 'pc1'` asks FRED for the change from a year
    *  earlier, in percent, instead of the series' own level. */
   fred?: { series: string, units?: 'pc1' }
+  /** The Kraken pair a coin's price is read from, by the name Kraken answers under
+   *  (`XXBTZUSD`). */
+  kraken?: string
+  /** The price a coin promises to hold. Its move is then measured from that, not from the day's
+   *  open: a coin stuck at 0.95 has not moved today and is five cents off all the same. */
+  peg?: number
 }
 
 export interface BoardGroup {
@@ -83,6 +90,36 @@ export const BOARD_GROUPS: readonly BoardGroup[] = [
     ]
   },
   {
+    // Coins trade round the clock on many exchanges at once, with no close and no one price:
+    // these are Kraken's, in dollars, and the day's move is counted from midnight UTC, where
+    // Kraken starts its day. The symbol is the pair (BTC-USD), since BTC and ETH alone are
+    // funds' tickers on the New York exchanges. Each `tv` name was checked in the widget.
+    id: 'crypto',
+    label: 'Crypto',
+    note: 'via Kraken, since 00:00 UTC',
+    instruments: [
+      { symbol: 'BTC-USD', name: 'Bitcoin', kind: 'price', tv: 'KRAKEN:XBTUSD', kraken: 'XXBTZUSD' },
+      { symbol: 'ETH-USD', name: 'Ether', kind: 'price', tv: 'KRAKEN:ETHUSD', kraken: 'XETHZUSD' },
+      { symbol: 'SOL-USD', name: 'Solana', kind: 'price', tv: 'KRAKEN:SOLUSD', kraken: 'SOLUSD' },
+      { symbol: 'XRP-USD', name: 'XRP', kind: 'fine', tv: 'KRAKEN:XRPUSD', kraken: 'XXRPZUSD' },
+      { symbol: 'DOGE-USD', name: 'Dogecoin', kind: 'fine', tv: 'KRAKEN:XDGUSD', kraken: 'XDGUSD' }
+    ]
+  },
+  {
+    // Coins that promise to be worth a dollar: two backed by reserves, one by other coins, one
+    // by a trade that has to keep paying. The figure is what a dollar of each fetches on Kraken;
+    // the move is how far that is from the dollar.
+    id: 'stablecoins',
+    label: 'Stablecoins',
+    note: 'via Kraken, against $1',
+    instruments: [
+      { symbol: 'USDT-USD', name: 'Tether', kind: 'fine', tv: 'KRAKEN:USDTUSD', kraken: 'USDTZUSD', peg: 1 },
+      { symbol: 'USDC-USD', name: 'USD Coin', kind: 'fine', tv: 'KRAKEN:USDCUSD', kraken: 'USDCUSD', peg: 1 },
+      { symbol: 'DAI-USD', name: 'Dai', kind: 'fine', tv: 'KRAKEN:DAIUSD', kraken: 'DAIUSD', peg: 1 },
+      { symbol: 'USDE-USD', name: 'Ethena USDe', kind: 'fine', tv: 'KRAKEN:USDEUSD', kraken: 'USDEUSD', peg: 1 }
+    ]
+  },
+  {
     id: 'rates',
     label: 'Rates and the economy',
     note: 'via FRED',
@@ -99,6 +136,26 @@ export const BOARD_GROUPS: readonly BoardGroup[] = [
       { symbol: 'GDP', name: 'Real growth', kind: 'percent', tv: 'FRED:A191RL1Q225SBEA', fred: { series: 'A191RL1Q225SBEA' } }
     ]
   }
+]
+
+/** A price TradingView quotes that no feed of this app's has: shown in TradingView's own frame. */
+export interface WidgetQuote {
+  /** What the row is called, with the unit the price is for. */
+  name: string
+  /** TradingView's name for it. */
+  tv: string
+}
+
+// The metals themselves, beside the funds that hold them. TradingView's free widgets refuse the
+// futures (COMEX:GC1!, COMEX:SI1!, NYMEX:PL1!, COMEX:HG1! all answer "only available on
+// TradingView": the exchange licenses them), and no free feed carries them either. What the
+// widgets do show is the spot price as these brokers quote it, each name checked in the widget.
+export const SPOT_METALS: readonly WidgetQuote[] = [
+  { name: 'Gold, oz', tv: 'OANDA:XAUUSD' },
+  { name: 'Silver, oz', tv: 'OANDA:XAGUSD' },
+  { name: 'Platinum, oz', tv: 'OANDA:XPTUSD' },
+  { name: 'Palladium, oz', tv: 'OANDA:XPDUSD' },
+  { name: 'Copper, lb', tv: 'CAPITALCOM:COPPER' }
 ]
 
 const CATALOG = new Map(BOARD_GROUPS.flatMap(g => g.instruments).map(i => [i.symbol, i]))
@@ -150,6 +207,12 @@ export function normalizeWatchlist(value: unknown): string[] {
  *  under its own name. */
 export function instrumentFor(symbol: string): Instrument {
   return CATALOG.get(symbol) ?? { symbol, name: '', kind: 'price' }
+}
+
+/** Whether the instrument is a listed stock or fund: quoted by the stock feed, with a company,
+ *  news and a closing price of its own. A Federal Reserve series and a coin are not. */
+export function isTicker(instrument: Instrument): boolean {
+  return !instrument.fred && !instrument.kraken
 }
 
 /** Whether the symbol is one of the board's fixed tiles (and so cannot be in a watchlist). */

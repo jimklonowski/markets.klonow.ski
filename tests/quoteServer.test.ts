@@ -22,18 +22,32 @@ describe('the sample feed', () => {
   it('makes a whole quote for every figure on the board and for any ticker', () => {
     for (const symbol of [...BOARD_SYMBOLS, 'NVDA', 'ZZZZ']) {
       const quote = sampleQuote(symbol, NOW)
-      const { kind } = instrumentFor(symbol)
+      const { kind, kraken, peg } = instrumentFor(symbol)
+      const priced = kind === 'price' || kind === 'fine'
       expect(quote.symbol).toBe(symbol)
       expect(quote.last).toBeGreaterThan(0)
-      expect(quote.spark).toHaveLength(32)
-      expect(quote.spark!.at(-1)).toBe(quote.last)
-      expect(quote.change).toBeCloseTo(quote.last - quote.previousClose!, 2)
+      // A coin has no close, and one with a peg no line, as from the feed it stands in for.
+      expect(quote.previousClose === undefined, symbol).toBe(Boolean(kraken))
+      expect(quote.spark === undefined, symbol).toBe(peg !== undefined)
+      if (quote.spark) {
+        expect(quote.spark).toHaveLength(32)
+        expect(quote.spark.at(-1)).toBe(quote.last)
+      }
+      if (quote.previousClose !== undefined) expect(quote.change).toBeCloseTo(quote.last - quote.previousClose, 2)
       // Only a price has a percentage and a day's range.
-      expect(quote.changePct === undefined).toBe(kind !== 'price')
-      if (kind === 'price') {
+      expect(quote.changePct === undefined).toBe(!priced)
+      if (priced) {
         expect(quote.high!).toBeGreaterThanOrEqual(quote.last)
         expect(quote.low!).toBeLessThanOrEqual(quote.last)
       }
+    }
+  })
+
+  it('keeps a coin with a peg within a cent of it, its move counted from the peg', () => {
+    for (let i = 0; i < 12; i++) {
+      const quote = sampleQuote('USDT-USD', NOW + i * 3_600_000)
+      expect(Math.abs(quote.last - 1)).toBeLessThan(0.01)
+      expect(quote.change).toBeCloseTo(quote.last - 1, 4)
     }
   })
 })
@@ -45,20 +59,25 @@ describe('quoteDesk', () => {
       expect(desk.source).toEqual({ id: 'sample', label: 'sample data', sample: true })
       expect(desk.feedFor('NVDA')).toBe(sampleFeed)
       expect(desk.feedFor('US10Y')).toBe(sampleFeed)
+      // Kraken asks for no key, but a real coin among made-up prices would not say which it was.
+      expect(desk.feedFor('BTC-USD')).toBe(sampleFeed)
     }
   })
 
-  it('sends tickers to Finnhub and the Federal Reserve\'s series to FRED', () => {
+  it('sends tickers to Finnhub, the Federal Reserve\'s series to FRED and coins to Kraken', () => {
     const desk = quoteDesk({ finnhubApiKey: 'finnhub-key', fredApiKey: 'fred-key' })
-    expect(desk.source).toMatchObject({ id: 'live', label: 'Finnhub, FRED', sample: false })
+    expect(desk.source).toMatchObject({ id: 'live', label: 'Finnhub, FRED, Kraken', sample: false })
     expect(desk.source.notice).toContain('not endorsed or certified by the Federal Reserve Bank of St. Louis')
     for (const symbol of ['NVDA', 'SPY', 'GLD', 'BRK.B']) expect(desk.feedFor(symbol).id, symbol).toBe('finnhub')
     for (const symbol of ['US2Y', 'US10Y', 'US30Y', 'T10Y2Y', 'CPI', 'FEDFUNDS']) expect(desk.feedFor(symbol).id, symbol).toBe('fred')
+    for (const symbol of ['BTC-USD', 'DOGE-USD', 'USDT-USD']) expect(desk.feedFor(symbol).id, symbol).toBe('kraken')
+    // Only the board's own coins: a pair a reader types is a ticker like any other.
+    expect(desk.feedFor('LTC-USD').id).toBe('finnhub')
   })
 
   it('never fills a missing FRED key with made-up rates', async () => {
     const desk = quoteDesk({ finnhubApiKey: 'finnhub-key' })
-    expect(desk.source).toEqual({ id: 'live', label: 'Finnhub', sample: false })
+    expect(desk.source).toEqual({ id: 'live', label: 'Finnhub, Kraken', sample: false })
     expect(desk.feedFor('NVDA').id).toBe('finnhub')
     expect(await desk.feedFor('US10Y').quotes(['US10Y'], NOW)).toEqual([])
   })

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { CallBudget, finnhubFeed, fromFinnhub } from '~~/server/utils/finnhubFeed'
 import { fredFeed, fromFred } from '~~/server/utils/fredFeed'
+import { closesFromKraken, fromKraken, krakenFeed } from '~~/server/utils/krakenFeed'
+import type { KrakenSparks } from '~~/server/utils/krakenFeed'
 
 const NOW = Date.UTC(2026, 11, 17, 18, 46)
 
@@ -194,5 +196,138 @@ describe('fredFeed', () => {
     })
     const quotes = await fredFeed('k', fetcher).quotes(['US2Y', 'US10Y', 'US30Y', 'FEDFUNDS'], NOW)
     expect(quotes.map(q => q.symbol)).toEqual(['US10Y'])
+  })
+})
+
+const BITCOIN = { a: ['48539.10000', '1', '1.000'], c: ['48539.00000', '0.00232101'], o: '49244.10000', h: ['49425.50000', '50275.50000'], l: ['47647.30000', '47647.30000'] }
+const TETHER = { c: ['0.99895000', '9.60993845'], o: '0.99926000', h: ['0.99940000', '0.99940000'], l: ['0.99879000', '0.99879000'] }
+/** Daily candles, oldest first, the last of them the day still running. */
+const candles = (closes: number[]) => closes.map((close, i) => [1_798_000_000 + i * 86_400, '1', '2', '0.5', String(close), '1', '10', 5])
+
+describe('fromKraken', () => {
+  it('reads the strings as a quote, its move counted from the day\'s open', () => {
+    expect(fromKraken('BTC-USD', BITCOIN, NOW)).toEqual({
+      symbol: 'BTC-USD',
+      last: 48539,
+      // Not -705.0999999999985.
+      change: -705.1,
+      changePct: -1.43,
+      open: 49244.1,
+      high: 49425.5,
+      low: 47647.3,
+      asOf: NOW
+    })
+  })
+
+  it('counts a pegged coin\'s move from its peg, not from the open', () => {
+    expect(fromKraken('USDT-USD', TETHER, NOW, 1)).toMatchObject({ last: 0.99895, change: -0.00105, changePct: -0.1, open: 0.99926 })
+    // Stuck five cents under: nothing moved today, and it is five cents off all the same.
+    expect(fromKraken('USDT-USD', { c: ['0.95', '1'], o: '0.95' }, NOW, 1)).toMatchObject({ change: -0.05, changePct: -5 })
+  })
+
+  it('has no quote without a last trade, and no move without an open', () => {
+    expect(fromKraken('X', null, NOW)).toBeNull()
+    expect(fromKraken('X', {}, NOW)).toBeNull()
+    expect(fromKraken('X', { c: ['0', '1'] }, NOW)).toBeNull()
+    expect(fromKraken('X', { c: 'soon' }, NOW)).toBeNull()
+    expect(fromKraken('X', { c: [48_539, '1'] }, NOW)).toBeNull()
+    const bare = fromKraken('X', { c: ['2.5', '1'], o: '' }, NOW)!
+    expect(bare).toEqual({ symbol: 'X', last: 2.5, change: 0, asOf: NOW })
+  })
+})
+
+describe('closesFromKraken', () => {
+  it('takes the closes of the days before today, oldest first', () => {
+    expect(closesFromKraken(candles([10, 11, 12, 13]))).toEqual([10, 11, 12])
+  })
+
+  it('keeps a month of them, and has none from what is not candles', () => {
+    expect(closesFromKraken(candles(Array.from({ length: 50 }, (_, i) => i + 1)))).toHaveLength(29)
+    expect(closesFromKraken(candles(Array.from({ length: 50 }, (_, i) => i + 1)))!.at(-1)).toBe(49)
+    expect(closesFromKraken(candles([10]))).toBeNull()
+    expect(closesFromKraken(undefined)).toBeNull()
+    expect(closesFromKraken({ last: 1 })).toBeNull()
+    expect(closesFromKraken([['x'], null, [1, 2, 3, 4, 'soon'], [1, 2, 3, 4, '7'], []])).toEqual([7])
+  })
+})
+
+describe('krakenFeed', () => {
+  const kraken = (answers: { ticker?: () => Response, ohlc?: (pair: string) => Response } = {}) => fakeFetch((url) => {
+    const pairs = url.searchParams.get('pair')!
+    if (url.pathname.endsWith('/Ticker')) {
+      return answers.ticker?.() ?? json({ error: [], result: Object.fromEntries(pairs.split(',').map(pair => [pair, pair.startsWith('USD') ? TETHER : BITCOIN])) })
+    }
+    return answers.ohlc?.(pairs) ?? json({ error: [], result: { [pairs]: candles([47_000, 48_000, 49_000]), last: 1 } })
+  })
+  const fresh = (): KrakenSparks => new Map()
+
+  it('asks once for every coin\'s price, and for a month of closes for each that has no peg', async () => {
+    const fetcher = kraken()
+    const quotes = await krakenFeed(fetcher, fresh()).quotes(['BTC-USD', 'USDT-USD', 'DOGE-USD'], NOW)
+
+    expect(quotes.map(q => q.symbol)).toEqual(['BTC-USD', 'USDT-USD', 'DOGE-USD'])
+    const asked = fetcher.mock.calls.map(([input]) => new URL(String(input)))
+    const tickers = asked.filter(url => url.pathname === '/0/public/Ticker')
+    expect(tickers).toHaveLength(1)
+    expect(tickers[0]!.origin).toBe('https://api.kraken.com')
+    expect(tickers[0]!.searchParams.get('pair')).toBe('XXBTZUSD,USDTZUSD,XDGUSD')
+    const lines = asked.filter(url => url.pathname === '/0/public/OHLC')
+    expect(lines.map(url => url.searchParams.get('pair'))).toEqual(['XXBTZUSD', 'XDGUSD'])
+    expect(lines[0]!.searchParams.get('interval')).toBe('1440')
+    expect(Number(lines[0]!.searchParams.get('since'))).toBe(Math.floor((NOW - 31 * 86_400_000) / 1000))
+
+    // The line ends on the price just read; a pegged coin has none, and its move is from the peg.
+    expect(quotes[0]!.spark).toEqual([47_000, 48_000, 48_539])
+    expect(quotes[1]).not.toHaveProperty('spark')
+    expect(quotes[1]!.change).toBe(-0.00105)
+  })
+
+  it('asks nothing for a symbol that is not one of its coins', async () => {
+    const fetcher = kraken()
+    expect(await krakenFeed(fetcher, fresh()).quotes(['NVDA', 'LTC-USD', 'US10Y'], NOW)).toEqual([])
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('keeps the closes for hours, and asks again soon after a failure', async () => {
+    const sparks = fresh()
+    const fetcher = kraken()
+    const lines = () => fetcher.mock.calls.filter(([input]) => String(input).includes('/OHLC')).length
+    await krakenFeed(fetcher, sparks).quotes(['BTC-USD'], NOW)
+    await krakenFeed(fetcher, sparks).quotes(['BTC-USD'], NOW + 60_000)
+    expect(lines()).toBe(1)
+    await krakenFeed(fetcher, sparks).quotes(['BTC-USD'], NOW + 6 * 3_600_000)
+    expect(lines()).toBe(2)
+
+    // The closes fail: the price is still a quote, with the line it had.
+    const failing = kraken({ ohlc: () => json({ error: ['EGeneral:Too many requests'] }) })
+    const [kept] = await krakenFeed(failing, sparks).quotes(['BTC-USD'], NOW + 13 * 3_600_000)
+    expect(kept!.spark).toEqual([47_000, 48_000, 48_539])
+    await krakenFeed(failing, sparks).quotes(['BTC-USD'], NOW + 13 * 3_600_000 + 60_000)
+    expect(failing).toHaveBeenCalledTimes(3)
+    await krakenFeed(failing, sparks).quotes(['BTC-USD'], NOW + 13 * 3_600_000 + 5 * 60_000)
+    expect(failing).toHaveBeenCalledTimes(5)
+
+    // And with no line at all, a quote without one.
+    const [bare] = await krakenFeed(failing, fresh()).quotes(['BTC-USD'], NOW)
+    expect(bare).toMatchObject({ symbol: 'BTC-USD', last: 48_539 })
+    expect(bare).not.toHaveProperty('spark')
+  })
+
+  it('has no quotes when Kraken refuses, says an error in a 200, or is not there', async () => {
+    const refused = [
+      () => json({ error: ['EQuery:Unknown asset pair'] }),
+      () => json({ error: 'API limit' }, 429),
+      () => new Response('<html>', { status: 200 }),
+      () => { throw new Error('network') }
+    ]
+    for (const ticker of refused) {
+      expect(await krakenFeed(kraken({ ticker }), fresh()).quotes(['BTC-USD', 'USDT-USD'], NOW)).toEqual([])
+    }
+  })
+
+  it('leaves out a coin the answer has nothing on, and keeps the rest', async () => {
+    const ticker = () => json({ error: [], result: { XXBTZUSD: BITCOIN, XDGUSD: { c: [] } } })
+    const quotes = await krakenFeed(kraken({ ticker }), fresh()).quotes(['BTC-USD', 'DOGE-USD', 'USDC-USD'], NOW)
+    expect(quotes.map(q => q.symbol)).toEqual(['BTC-USD'])
   })
 })

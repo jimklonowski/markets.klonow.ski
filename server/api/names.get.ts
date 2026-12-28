@@ -4,7 +4,7 @@
 //
 // With no Finnhub key there is no feed for them (`available: false`): no made-up names.
 import type { NamesResponse } from '#shared/utils/company'
-import { MAX_WATCHLIST, instrumentFor, parseSymbols } from '#shared/utils/instruments'
+import { MAX_WATCHLIST, instrumentFor, isTicker, parseSymbols } from '#shared/utils/instruments'
 
 export default defineEventHandler(async (event): Promise<NamesResponse> => {
   const symbols = parseSymbols(getQuery(event).symbols, MAX_WATCHLIST)
@@ -16,7 +16,7 @@ export default defineEventHandler(async (event): Promise<NamesResponse> => {
   if (!finnhubApiKey) return { names: {}, complete: true, available: false }
 
   // The board's own instruments have names already, and a Treasury yield is not a company.
-  const tickers = symbols.filter(symbol => !instrumentFor(symbol).name && !instrumentFor(symbol).fred)
+  const tickers = symbols.filter(symbol => !instrumentFor(symbol).name && isTicker(instrumentFor(symbol)))
   const names = await cachedNames(tickers, Date.now(), finnhubCompany(finnhubApiKey))
   const complete = tickers.every(symbol => symbol in names)
 

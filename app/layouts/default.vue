@@ -87,11 +87,12 @@ const session = computed(() => nyseSession(now.value))
 
 // How fresh the page's prices are: the time of the newest trade among them. It is what the feed
 // says, not a promise ("real time"), and it stands still when the market is shut. The Federal
-// Reserve's daily and monthly readings are left out; sample figures have no time worth telling.
+// Reserve's daily and monthly readings are left out, and so are the coins, which trade all night
+// and would say "now" over a board of Friday's closes; sample figures have no time worth telling.
 const book = useState<Record<string, Quote>>('quote-book', () => ({}))
 const asOf = computed(() => {
   if (!source.value || source.value.sample) return ''
-  const times = Object.values(book.value).filter(q => !instrumentFor(q.symbol).fred).map(q => q.asOf)
+  const times = Object.values(book.value).filter(q => isTicker(instrumentFor(q.symbol))).map(q => q.asOf)
   return times.length ? formatAsOf(Math.max(...times), now.value) : ''
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { direction, formatAsOf, formatFigure, formatMove, formatReadingDate, sparkPoints } from '#shared/utils/quotes'
+import { direction, formatAsOf, formatFigure, formatMove, formatReadingDate, sparkLevel, sparkPoints } from '#shared/utils/quotes'
 
 describe('formatFigure', () => {
   it('writes a price with thousands and cents', () => {
@@ -18,6 +18,35 @@ describe('formatFigure', () => {
 
   it('uses a real minus sign', () => {
     expect(formatFigure(-0.15, 'yield')).toBe('−0.15%')
+  })
+})
+
+describe('a fine price', () => {
+  it('is written to four decimals, the figure and its move', () => {
+    expect(formatFigure(0.047172, 'fine')).toBe('0.0472')
+    expect(formatFigure(0.99895, 'fine')).toBe('0.9990')
+    expect(formatMove({ change: -0.00108, changePct: -0.11 }, 'fine')).toEqual({ direction: 'down', arrow: '▼', change: '−0.0011', pct: '−0.11%' })
+    expect(formatMove({ change: 0.0008261, changePct: 1.72 }, 'fine')).toMatchObject({ direction: 'up', change: '+0.0008', pct: '+1.72%' })
+  })
+
+  it('calls a coin within its last decimal of the peg on it', () => {
+    expect(formatMove({ change: -0.00004, changePct: 0 }, 'fine')).toMatchObject({ direction: 'flat', arrow: '■', change: '0.0000', pct: '0.00%' })
+  })
+})
+
+describe('sparkLevel', () => {
+  it('finds where a figure falls in the sparkline\'s box', () => {
+    // Halfway between the lowest and the highest: the middle of the box.
+    expect(sparkLevel([-1, 0.5, 1], 0)).toBe(14)
+    expect(sparkLevel([0, 2], 0)).toBe(26)
+    expect(sparkLevel([-2, 0], 0)).toBe(2)
+  })
+
+  it('has no place for a figure the series never reaches, or nothing to scale by', () => {
+    expect(sparkLevel([0.2, 0.9], 0)).toBeNull()
+    expect(sparkLevel([-0.9, -0.2], 0)).toBeNull()
+    expect(sparkLevel([0, 0, 0], 0)).toBeNull()
+    expect(sparkLevel([1], 1)).toBeNull()
   })
 })
 

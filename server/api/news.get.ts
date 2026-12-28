@@ -3,7 +3,7 @@
 //
 // Headlines and links only. With no Finnhub key there is no news feed, and the answer says so
 // (`available: false`): there is no made-up news the way there are sample quotes.
-import { instrumentFor, normalizeSymbol } from '#shared/utils/instruments'
+import { instrumentFor, isTicker, normalizeSymbol } from '#shared/utils/instruments'
 import type { NewsResponse } from '#shared/utils/news'
 
 const GENERAL_TTL_MS = 5 * 60_000
@@ -23,8 +23,8 @@ export default defineEventHandler(async (event): Promise<NewsResponse> => {
   if (!finnhubApiKey) return { items: [], available: false, fetchedAt: now }
 
   const feed = finnhubNews(finnhubApiKey)
-  // A Treasury yield or CPI is not a company: its page gets the market's news.
-  const company = symbol && !instrumentFor(symbol).fred ? symbol : null
+  // A Treasury yield, CPI or a coin is not a company: its page gets the market's news.
+  const company = symbol && isTicker(instrumentFor(symbol)) ? symbol : null
   const items = company
     ? await cachedNews(`company:${company}`, COMPANY_TTL_MS, now, () => feed.company(company, now, COMPANY_LIMIT))
     : await cachedNews('general', GENERAL_TTL_MS, now, () => feed.general(now, GENERAL_LIMIT))

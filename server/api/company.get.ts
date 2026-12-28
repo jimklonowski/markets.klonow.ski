@@ -4,7 +4,7 @@
 // With no Finnhub key there is no feed for them, and the answer says so (`available: false`):
 // there are no made-up fundamentals the way there are sample quotes.
 import type { CompanyResponse } from '#shared/utils/company'
-import { instrumentFor, normalizeSymbol } from '#shared/utils/instruments'
+import { instrumentFor, isTicker, normalizeSymbol } from '#shared/utils/instruments'
 
 export default defineEventHandler(async (event): Promise<CompanyResponse> => {
   const symbol = normalizeSymbol(getQuery(event).symbol)
@@ -13,8 +13,8 @@ export default defineEventHandler(async (event): Promise<CompanyResponse> => {
   const now = Date.now()
   const { finnhubApiKey } = useRuntimeConfig(event)
   if (!finnhubApiKey) return { facts: null, available: false, fetchedAt: now }
-  // A Treasury yield or CPI is not a company.
-  if (instrumentFor(symbol).fred) return { facts: null, available: true, fetchedAt: now }
+  // A Treasury yield, CPI or a coin is not a company.
+  if (!isTicker(instrumentFor(symbol))) return { facts: null, available: true, fetchedAt: now }
 
   const feed = finnhubCompany(finnhubApiKey)
   const facts = await cachedCompany(symbol, now, () => feed.facts(symbol, now))

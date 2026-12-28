@@ -125,6 +125,14 @@
                 />
               </li>
             </ul>
+            <!-- The metals themselves, under the funds that hold them: no feed of this app's has
+                 them, so they are TradingView's, in its frame, and say so. -->
+            <TradingViewQuotes
+              v-if="group.id === 'metals'"
+              :quotes="SPOT_METALS"
+            >
+              Spot prices by TradingView, from its own feed and in its own frame: not this board's quotes.
+            </TradingViewQuotes>
           </section>
 
           <!-- Under the rates it is drawn from. It and the earnings arrive after the page

@@ -14,7 +14,7 @@
         <!-- The board's own name for it, or the company's from the feed (its text, shown as text).
              A ticker's line is kept while its name is on the way, so the heading does not jump. -->
         <span
-          v-if="instrument.name || !instrument.fred"
+          v-if="instrument.name || ticker"
           class="min-h-lh text-label tracking-[0.06em] text-muted uppercase"
         >{{ instrument.name || subtitle }}</span>
       </div>
@@ -24,7 +24,7 @@
         class="flex flex-col gap-1"
       >
         <span class="num-display text-big leading-none">{{ formatFigure(quote.last, instrument.kind) }}</span>
-        <span :class="TONE[move.direction]">{{ move.arrow }} {{ move.change }}<template v-if="move.pct"> · {{ move.pct }}</template> <span class="text-muted">{{ instrument.fred ? 'from the reading before' : 'since the close' }}</span></span>
+        <span :class="TONE[move.direction]">{{ move.arrow }} {{ move.change }}<template v-if="move.pct"> · {{ move.pct }}</template> <span class="text-muted">{{ measuredFrom }}</span></span>
         <!-- A daily or monthly series: say which day's or month's reading this is. -->
         <span
           v-if="instrument.fred"
@@ -119,10 +119,11 @@
           :last="quote?.last"
         />
 
-        <!-- A ticker's own news; a Treasury yield or CPI has none, so its page gets the market's. -->
+        <!-- A ticker's own news; a Treasury yield, CPI or a coin has none here, so its page gets
+             the market's. -->
         <NewsList
-          :label="instrument.fred ? 'Market news' : `News for ${symbol}`"
-          :symbol="instrument.fred ? undefined : symbol"
+          :label="ticker ? `News for ${symbol}` : 'Market news'"
+          :symbol="ticker ? symbol : undefined"
           :limit="8"
         />
       </aside>
@@ -144,7 +145,16 @@ function symbolOrNotFound(param: unknown): string {
 const symbol = symbolOrNotFound(useRoute().params.symbol)
 
 const instrument = instrumentFor(symbol)
+/** A listed stock or fund: it has a company behind it, news of its own and a close. */
+const ticker = isTicker(instrument)
 useSeoMeta({ title: symbol })
+
+/** What the move beside the figure is counted from. */
+const measuredFrom = instrument.fred
+  ? 'from the reading before'
+  : instrument.peg !== undefined
+    ? `from the $${instrument.peg} it promises`
+    : instrument.kraken ? 'since 00:00 UTC, on Kraken' : 'since the close'
 
 const TONE: Record<Direction, string> = { up: 'text-up', down: 'text-down', flat: 'text-muted' }
 
@@ -167,12 +177,12 @@ const figures = computed(() => {
 })
 
 // The company's slow facts (its name, its size, the year's range, its next report), for a ticker
-// only: a Treasury yield has none. Asked for in the browser once the page is up, and not again:
-// they change by the day.
+// only: a Treasury yield and a coin have none. Asked for in the browser once the page is up, and
+// not again: they change by the day.
 const { data: company } = useLazyFetch('/api/company', {
   key: `company:${symbol}`,
   server: false,
-  immediate: !instrument.fred,
+  immediate: ticker,
   query: { symbol }
 })
 const facts = computed(() => company.value?.facts ?? null)

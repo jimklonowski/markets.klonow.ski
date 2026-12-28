@@ -6,8 +6,10 @@ Cloudflare Workers, built on the suite's shared layer,
 
 Two pages so far:
 
-- **The board** (`/`): tiles for the indices and metals (as the funds that track them), rates
-  and inflation, the reader's own watchlist, and the market's headlines. The watchlist is kept in
+- **The board** (`/`): tiles for the indices and metals (as the funds that track them, with
+  TradingView's spot metal prices under the metal funds), energy, coins and stablecoins, rates
+  and inflation with the yield curve and a reading of it, the reader's own watchlist, and the
+  market's headlines. The watchlist is kept in
   the browser's localStorage, so each reader has their own and there are no accounts.
 - **A chart** (`/chart/NVDA`): the symbol's figure and move, TradingView's free Advanced Chart
   widget, which can go full screen, and the symbol's own headlines from the last week.
@@ -23,13 +25,22 @@ Two pages so far:
 | Treasury yields, the 10Y less 2Y spread, the real yield and breakeven, CPI, fed funds, unemployment, GDP growth; oil, natural gas, gasoline and the dollar index | [FRED](https://fred.stlouisfed.org), held an hour | `NUXT_FRED_API_KEY` |
 | Who reports earnings over the next five trading days, held 6 hours | Finnhub `/calendar/earnings`, one request a day listed | `NUXT_FINNHUB_API_KEY` |
 | The economic calendar: the big releases and the Fed's decisions | Kept in `shared/utils/calendar.ts`, from the budget office's and the Fed's published schedules. **Add a year each autumn**: it has 2027 | none |
-| The Treasury yield curve: eleven terms, on the latest day and a month and a year before | FRED, eleven requests, held an hour | `NUXT_FRED_API_KEY` |
+| The Treasury yield curve: eleven terms, on the latest day and a month and a year before; from the same readings, four spreads with their year behind them, and the curve's shape and moves in words | FRED, eleven requests, held an hour | `NUXT_FRED_API_KEY` |
+| Coins (Bitcoin, Ether, Solana, XRP, Dogecoin) and stablecoins (Tether, USD Coin, Dai, USDe), held a minute; a month of daily closes for each coin's sparkline, held 6 hours | [Kraken](https://docs.kraken.com/api/)'s public `/Ticker` (one request for all of them) and `/OHLC` (one a coin) | none |
+| Spot gold, silver, platinum, palladium and copper, under the metal funds | TradingView's free Market Data widget, in its own frame, from its own feed | none |
 
 **With no Finnhub key the figures are made up** (`server/utils/sampleProvider.ts`) and the page
 says "sample data, not the market". With a Finnhub key and no FRED key, the rates tiles say "no
 quote". There is no sample news: without a Finnhub key the list says no news feed is set up, and
 a chart page has no fundamentals. A headline links out to its publisher; no article text is
-kept. The TradingView chart is always real, from TradingView's own feed.
+kept. The TradingView chart and its spot metals table are always real, from TradingView's own
+feed. Kraken asks for no key, but the coins are made up too when the rest is: a real price among
+made-up ones would not say which it was.
+
+A coin's move is counted from midnight UTC, where Kraken starts its day. A stablecoin's is its
+distance from the dollar it promises. The metals are spot prices and not futures: TradingView's
+widgets refuse the COMEX and NYMEX contracts ("only available on TradingView"), and no free feed
+has them.
 
 Where the keys go (never in a committed file):
 
