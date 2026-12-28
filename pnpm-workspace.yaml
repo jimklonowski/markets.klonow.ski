@@ -76,7 +76,7 @@ overrides:
   # One copy of each. Mixed Vue patch releases once broke production SSR in the health app
   # (every page with a link crashed on hard reload).
   tslib: 2.8.1
-  vue: &vue 3.5.47
+  vue: &vue 3.5.48
   '@vue/shared': *vue
   '@vue/reactivity': *vue
   '@vue/runtime-core': *vue
